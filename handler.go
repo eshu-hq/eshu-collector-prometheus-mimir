@@ -156,7 +156,7 @@ func (h Handler) Handle(ctx context.Context, request Request) sdk.Result {
 		Generation: sdk.Generation{
 			ID:            claim.GenerationID,
 			ObservedAt:    observedAt,
-			FreshnessHint: "prometheus_mimir_observed_metadata",
+			FreshnessHint: factsFreshnessHint(facts),
 		},
 		Facts:    facts,
 		Statuses: statuses,
@@ -240,10 +240,10 @@ func (h Handler) failureResult(claim sdk.Claim, started time.Time, class string,
 		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
 		State:           state,
 		Claim:           claim,
+		// Failed claims emit no facts and carry no freshness hint.
 		Generation: sdk.Generation{
-			ID:            claim.GenerationID,
-			ObservedAt:    observedAt,
-			FreshnessHint: "prometheus_mimir_observed_metadata",
+			ID:         claim.GenerationID,
+			ObservedAt: observedAt,
 		},
 		Statuses: []sdk.Status{
 			{
