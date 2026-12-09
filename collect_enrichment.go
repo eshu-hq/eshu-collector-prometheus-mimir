@@ -234,12 +234,13 @@ func normalizeAlert(raw alertResource, ruleIndex map[string]Rule) (ActiveAlert, 
 		ruleName = ""
 	}
 	labelFP := fingerprintLabelMap(raw.Labels)
+	activeAt := strings.TrimSpace(raw.ActiveAt)
+	if labelFP == "" && ruleName == "" && state == "" && activeAt == "" {
+		return ActiveAlert{}, false
+	}
 	uid := labelFP
 	if uid == "" {
-		uid = fingerprintJoined(ruleName, state, strings.TrimSpace(raw.ActiveAt))
-	}
-	if uid == "" {
-		return ActiveAlert{}, false
+		uid = fingerprintJoined(ruleName, state, activeAt)
 	}
 
 	labels, labelsRedacted := filterAllowlistedLabels(raw.Labels, isAllowedAlertLabel)

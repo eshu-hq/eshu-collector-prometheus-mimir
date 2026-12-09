@@ -256,7 +256,7 @@ func filterAllowlistedAnnotations(raw map[string]any) (map[string]string, bool) 
 				out[key] = cleaned
 			}
 		case "runbook_url":
-			cleaned := sanitizeURL(val)
+			cleaned := sanitizeStrictURL(val)
 			if cleaned != val {
 				redacted = true
 			}

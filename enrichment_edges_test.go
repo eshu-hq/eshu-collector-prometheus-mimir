@@ -109,6 +109,9 @@ func TestAlertsDegradationTruncationAndEdgeCases(t *testing.T) {
 		if len(result.Alerts) != 1 || !result.Stats.Truncated {
 			t.Fatalf("Alerts=%d Truncated=%v, want 1 and true", len(result.Alerts), result.Stats.Truncated)
 		}
+		if result.Alerts[0].RuleName != "DupRule" || result.Alerts[0].State != "firing" {
+			t.Errorf("Alerts[0] = {RuleName:%q State:%q}, want DupRule and firing", result.Alerts[0].RuleName, result.Alerts[0].State)
+		}
 		if result.Alerts[0].RuleUID != "" {
 			t.Errorf("ambiguous rule matched RuleUID=%q, want blank", result.Alerts[0].RuleUID)
 		}
@@ -116,6 +119,9 @@ func TestAlertsDegradationTruncationAndEdgeCases(t *testing.T) {
 
 	t.Run("alert normalizer and transport error paths", func(t *testing.T) {
 		t.Parallel()
+		if emptyAlert, ok := normalizeAlert(alertResource{}, nil); ok {
+			t.Errorf("normalizeAlert(empty) = %+v, true; want false", emptyAlert)
+		}
 		// Alert with no labels falls back to state+activeAt identity.
 		a, ok := normalizeAlert(alertResource{
 			State:    "firing",

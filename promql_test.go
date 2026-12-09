@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	observabilityv1 "github.com/eshu-hq/eshu-sdk/factschema/observability/v1"
 )
@@ -79,6 +80,23 @@ func TestAnalyzePromQLExtractsMetricsAndStructuralLabels(t *testing.T) {
 			},
 			wantRedact: true,
 		},
+		{
+			name:        "subquery step and open-ended subquery do not extract colon metrics",
+			expr:        `max_over_time(rate(http_requests_total{service="api"}[5m])[1h:1m]) + avg_over_time(up[30m:])`,
+			wantMetrics: []string{"http_requests_total", "up"},
+			wantLabels: []observabilityv1.LabelValueSet{
+				{Name: "service", Values: []string{"api"}},
+			},
+		},
+		{
+			name:        "prometheus v3 UTF-8 quoted label names allow safe and redact unsafe",
+			expr:        `sum({"__name__"="http_requests_total", "service"="checkout", "tenant_id"="acme-secret"})`,
+			wantMetrics: []string{"http_requests_total"},
+			wantLabels: []observabilityv1.LabelValueSet{
+				{Name: "service", Values: []string{"checkout"}},
+			},
+			wantRedact: true,
+		},
 	}
 
 	for _, tc := range cases {
@@ -138,6 +156,31 @@ func TestAnalyzePromQLEdgeCasesAndTruncation(t *testing.T) {
 	}
 	if !capped.Redacted {
 		t.Error("oversized PromQL Redacted = false, want true")
+	}
+
+	// Oversized PromQL with multi-byte UTF-8 rune straddling the byte limit stays valid UTF-8.
+	multiByte := `up + "` + strings.Repeat("a", maxPromQLExpressionBytes-7) + `🔥"`
+	cappedUTF8 := analyzePromQL(multiByte)
+	if len(cappedUTF8.Expression) > maxPromQLExpressionBytes {
+		t.Errorf("len(UTF8 Expression) = %d, want <= %d", len(cappedUTF8.Expression), maxPromQLExpressionBytes)
+	}
+	if !cappedUTF8.Redacted {
+		t.Error("oversized UTF-8 PromQL Redacted = false, want true")
+	}
+	if !utf8.ValidString(cappedUTF8.Expression) {
+		t.Errorf("oversized UTF-8 PromQL produced invalid UTF-8 at truncation boundary")
+	}
+
+	// UTF-8 quoted non-allowlisted matcher and missing-label matcher fail closed.
+	for _, raw := range []string{
+		`{"tenant_id"="acme-secret"}`,
+		`{""="acme-secret"}`,
+		`{="acme-secret"}`,
+	} {
+		got := analyzePromQL(raw)
+		if !got.Redacted || strings.Contains(got.Expression, "acme-secret") {
+			t.Errorf("analyzePromQL(%q) = {Expr:%q Redacted:%v}, want acme-secret redacted", raw, got.Expression, got.Redacted)
+		}
 	}
 
 	// Helper boundary checks.

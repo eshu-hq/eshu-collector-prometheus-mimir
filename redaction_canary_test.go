@@ -26,41 +26,46 @@ func TestRedactionCanaryNeverLeaksCredentialsPIIOrNonAllowlistedData(t *testing.
 	t.Parallel()
 
 	const (
-		canaryBearerToken    = "CANARY-BEARER-TOKEN-9911"
-		canaryTenantID       = "CANARY-TENANT-ORG-8822"
-		canaryScrapeUser     = "CANARY-SCRAPE-USER"
-		canaryScrapePass     = "CANARY-SCRAPE-PASS"
-		canaryScrapeQuery    = "CANARY-SCRAPE-QUERY-SECRET"
-		canaryScrapeFrag     = "CANARY-SCRAPE-FRAG"
-		canaryTargetErr      = "CANARY-TARGET-LAST-ERROR"
-		canaryTargetInstance = "CANARY-INSTANCE-POD-IP"
-		canaryTargetEmail    = "target-pii@canary.example.test"
-		canaryPromQLPII      = "promql-pii@canary.example.test"
-		canaryPromQLToken    = "CANARY-PROMQL-APIKEY-7733"
-		canaryPromQLComment  = "CANARY-PROMQL-COMMENT-6644"
-		canaryRuleLabelPII   = "rule-customer@canary.example.test"
-		canaryRuleNote       = "CANARY-PRIVATE-RULE-NOTE"
-		canaryRunbookPass    = "CANARY-RUNBOOK-PASS"
-		canaryRunbookToken   = "CANARY-RUNBOOK-TOKEN"
-		canarySummaryPass    = "CANARY-SUMMARY-PW-5511"
-		canarySummarySK      = "sk-CANARYSUMMARYKEY4422"
-		canarySummaryEmail   = "summary-pii@canary.example.test"
-		canaryGenUser        = "CANARY-GEN-USER"
-		canaryGenPass        = "CANARY-GEN-PASS"
-		canaryGenExpr        = "CANARY-GEN-EXPR-QUERY"
-		canaryAlertEmail     = "alert-pii@canary.example.test"
-		canaryAlertNote      = "CANARY-ALERT-INTERNAL-NOTE"
-		canaryAlertValPII    = "alert-value-pii@canary.example.test"
-		canaryDiscoveryPII   = "disc-pii@canary.example.test"
-		canaryEdgeExtraLabel = "edge-pii@canary.example.test"
+		canaryBearerToken      = "CANARY-BEARER-TOKEN-9911"
+		canaryTenantID         = "CANARY-TENANT-ORG-8822"
+		canaryScrapeUser       = "CANARY-SCRAPE-USER"
+		canaryScrapePass       = "CANARY-SCRAPE-PASS"
+		canaryScrapeQuery      = "CANARY-SCRAPE-QUERY-SECRET"
+		canaryScrapeFrag       = "CANARY-SCRAPE-FRAG"
+		canaryTargetErr        = "CANARY-TARGET-LAST-ERROR"
+		canaryTargetInstance   = "CANARY-INSTANCE-POD-IP"
+		canaryTargetEmail      = "target-pii@canary.example.test"
+		canaryPromQLPII        = "promql-pii@canary.example.test"
+		canaryPromQLToken      = "CANARY-PROMQL-APIKEY-7733"
+		canaryPromQLComment    = "CANARY-PROMQL-COMMENT-6644"
+		canaryPromQLUTF8Val    = "CANARY-UTF8-TENANT-SECRET"
+		canaryRuleLabelPII     = "rule-customer@canary.example.test"
+		canaryRuleNote         = "CANARY-PRIVATE-RULE-NOTE"
+		canaryRunbookPass      = "CANARY-RUNBOOK-PASS"
+		canaryRunbookToken     = "CANARY-RUNBOOK-TOKEN"
+		canaryRunbookEmail     = "canary-pii@example.test"
+		canaryRunbookEmailPart = "canary-pii"
+		canaryRunbookOrg       = "canary-org-secret"
+		canarySummaryPass      = "CANARY-SUMMARY-PW-5511"
+		canarySummarySK        = "sk-CANARYSUMMARYKEY4422"
+		canarySummaryEmail     = "summary-pii@canary.example.test"
+		canaryGenUser          = "CANARY-GEN-USER"
+		canaryGenPass          = "CANARY-GEN-PASS"
+		canaryGenExpr          = "CANARY-GEN-EXPR-QUERY"
+		canaryAlertEmail       = "alert-pii@canary.example.test"
+		canaryAlertNote        = "CANARY-ALERT-INTERNAL-NOTE"
+		canaryAlertValPII      = "alert-value-pii@canary.example.test"
+		canaryDiscoveryPII     = "disc-pii@canary.example.test"
+		canaryEdgeExtraLabel   = "edge-pii@canary.example.test"
 	)
 
 	allCanaries := []string{
 		canaryBearerToken, canaryTenantID,
 		canaryScrapeUser, canaryScrapePass, canaryScrapeQuery, canaryScrapeFrag,
 		canaryTargetErr, canaryTargetInstance, canaryTargetEmail,
-		canaryPromQLPII, canaryPromQLToken, canaryPromQLComment,
+		canaryPromQLPII, canaryPromQLToken, canaryPromQLComment, canaryPromQLUTF8Val,
 		canaryRuleLabelPII, canaryRuleNote, canaryRunbookPass, canaryRunbookToken,
+		canaryRunbookEmail, canaryRunbookEmailPart, canaryRunbookOrg,
 		canarySummaryPass, canarySummarySK, canarySummaryEmail,
 		canaryGenUser, canaryGenPass, canaryGenExpr,
 		canaryAlertEmail, canaryAlertNote, canaryAlertValPII,
@@ -117,7 +122,7 @@ func TestRedactionCanaryNeverLeaksCredentialsPIIOrNonAllowlistedData(t *testing.
 									"state":          "firing",
 									"health":         "ok",
 									"duration":       60,
-									"query":          `rate(http_requests_total{service="checkout", user_email="` + canaryPromQLPII + `", api_key="` + canaryPromQLToken + `"}[5m]) # ` + canaryPromQLComment,
+									"query":          `rate(http_requests_total{service="checkout", user_email="` + canaryPromQLPII + `", api_key="` + canaryPromQLToken + `", "tenant_id"="` + canaryPromQLUTF8Val + `"}[5m]) # ` + canaryPromQLComment,
 									"lastEvaluation": "2026-10-01T11:55:00Z",
 									"labels": map[string]any{
 										"severity":       "critical",
@@ -126,7 +131,7 @@ func TestRedactionCanaryNeverLeaksCredentialsPIIOrNonAllowlistedData(t *testing.
 									},
 									"annotations": map[string]any{
 										"summary":       "Alert password=" + canarySummaryPass + " key " + canarySummarySK + " contact " + canarySummaryEmail,
-										"runbook_url":   "https://rbuser:" + canaryRunbookPass + "@runbooks.example.test/checkout?token=" + canaryRunbookToken + "#top",
+										"runbook_url":   "https://rbuser:" + canaryRunbookPass + "@runbooks.example.test/checkout?token=" + canaryRunbookToken + "&email=" + canaryRunbookEmail + "&org_secret=" + canaryRunbookOrg + "#top",
 										"private_notes": canaryRuleNote,
 									},
 								},
@@ -151,7 +156,7 @@ func TestRedactionCanaryNeverLeaksCredentialsPIIOrNonAllowlistedData(t *testing.
 							},
 							"annotations": map[string]any{
 								"summary":       "Firing alert password=" + canarySummaryPass,
-								"runbook_url":   "https://rbuser:" + canaryRunbookPass + "@runbooks.example.test/checkout?token=" + canaryRunbookToken,
+								"runbook_url":   "https://rbuser:" + canaryRunbookPass + "@runbooks.example.test/checkout?token=" + canaryRunbookToken + "&email=" + canaryRunbookEmail + "&org_secret=" + canaryRunbookOrg,
 								"internal_note": canaryAlertNote,
 							},
 							"state":        "firing",
@@ -287,6 +292,11 @@ func TestRedactionHelpersEdgeCases(t *testing.T) {
 	}
 	if anns, redacted := filterAllowlistedAnnotations(map[string]any{"": "v", "summary": "  ", "drop": "x"}); anns != nil || !redacted {
 		t.Errorf("filterAllowlistedAnnotations(only dropped) = %v, %v; want nil, true", anns, redacted)
+	}
+	if anns, redacted := filterAllowlistedAnnotations(map[string]any{
+		"runbook_url": "https://runbooks.example.test/checkout?email=canary-pii@example.test&org_secret=canary-org-secret#sec",
+	}); !redacted || anns["runbook_url"] != "https://runbooks.example.test/checkout" {
+		t.Errorf("filterAllowlistedAnnotations(runbook_url query) = %v, %v; want strict sanitized URL and redacted=true", anns, redacted)
 	}
 	if got := fingerprintLabelMap(nil); got != "" {
 		t.Errorf("fingerprintLabelMap(nil) = %q, want empty", got)

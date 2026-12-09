@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	observabilityv1 "github.com/eshu-hq/eshu-sdk/factschema/observability/v1"
 )
@@ -38,6 +39,7 @@ func analyzePromQL(raw string) promqlAnalysis {
 		currentOp           string
 		pendingModifierList bool
 		modifierDepth       int
+		bracketDepth        int
 	)
 
 	n := len(trimmed)
@@ -64,22 +66,30 @@ func analyzePromQL(raw string) promqlAnalysis {
 			unquoted := unquotePromQLString(lit)
 			i = end
 
-			if inBraces && currentLabel != "" && currentOp != "" {
-				if currentLabel == "__name__" && !containsSensitivePattern(unquoted) {
-					extractNameMetricRefs(currentOp, unquoted, metrics)
-					out.WriteString(lit)
-				} else if isSafePromQLLabel(currentLabel) && !containsSensitivePattern(unquoted) {
-					out.WriteString(lit)
-					if isReferencedLabelAllowlisted(currentLabel) && (currentOp == "=" || currentOp == "=~") {
-						addReferencedLabelMatches(refLabels, currentLabel, currentOp, unquoted)
+			if inBraces {
+				if currentOp != "" {
+					if currentLabel == "" {
+						out.WriteString(`"<redacted>"`)
+						redacted = true
+					} else if currentLabel == "__name__" && !containsSensitivePattern(unquoted) {
+						extractNameMetricRefs(currentOp, unquoted, metrics)
+						out.WriteString(lit)
+					} else if isSafePromQLLabel(currentLabel) && !containsSensitivePattern(unquoted) {
+						out.WriteString(lit)
+						if isReferencedLabelAllowlisted(currentLabel) && (currentOp == "=" || currentOp == "=~") {
+							addReferencedLabelMatches(refLabels, currentLabel, currentOp, unquoted)
+						}
+					} else {
+						out.WriteString(`"<redacted>"`)
+						redacted = true
 					}
-				} else {
-					out.WriteString(`"<redacted>"`)
-					redacted = true
+					currentLabel = ""
+					currentOp = ""
+					continue
 				}
-				currentLabel = ""
-				currentOp = ""
-				continue
+				if currentLabel == "" {
+					currentLabel = unquoted
+				}
 			}
 
 			if containsSensitivePattern(unquoted) {
@@ -108,6 +118,26 @@ func analyzePromQL(raw string) promqlAnalysis {
 			out.WriteByte(ch)
 			i++
 			continue
+		}
+
+		// Track [...] range/subquery bracket depth (outside strings/braces).
+		if !inBraces {
+			if ch == '[' {
+				bracketDepth++
+				pendingModifierList = false
+				out.WriteByte(ch)
+				i++
+				continue
+			}
+			if ch == ']' {
+				if bracketDepth > 0 {
+					bracketDepth--
+				}
+				pendingModifierList = false
+				out.WriteByte(ch)
+				i++
+				continue
+			}
 		}
 
 		// Track grouping/matching modifier parenthesized label lists:
@@ -182,7 +212,7 @@ func analyzePromQL(raw string) promqlAnalysis {
 				}
 				continue
 			}
-			if modifierDepth > 0 {
+			if modifierDepth > 0 || bracketDepth > 0 {
 				continue
 			}
 
@@ -212,7 +242,7 @@ func analyzePromQL(raw string) promqlAnalysis {
 
 	expr := strings.TrimSpace(out.String())
 	if len(expr) > maxPromQLExpressionBytes {
-		expr = strings.TrimSpace(expr[:maxPromQLExpressionBytes])
+		expr = strings.TrimSpace(truncateUTF8Bytes(expr, maxPromQLExpressionBytes))
 		redacted = true
 	}
 
@@ -222,6 +252,14 @@ func analyzePromQL(raw string) promqlAnalysis {
 		ReferencedLabels:  buildLabelValueSets(refLabels),
 		Redacted:          redacted,
 	}
+}
+
+func truncateUTF8Bytes(s string, maxBytes int) string {
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
 }
 
 func scanPromQLString(s string, start int) int {
