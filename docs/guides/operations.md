@@ -37,9 +37,9 @@ Telemetry deserves a precise sentence or two. Names live in `telemetry.go` as co
 Symptom first, cause second. That's how these usually unfold:
 
 - Everything fails terminal right after a config edit. Check for borrowed keys from sibling examples, especially a `limits` stanza or `max_result_bytes`. Unknown keys fail closed here.
-- Prometheus targets look fine but Mimir shows no scrape targets. That's correct behavior, not a bug. Mimir gets rules only, by design.
+- Prometheus targets look fine but Mimir shows no scrape targets. That's correct behavior, not a bug. Mimir never calls `/api/v1/targets`; instead it runs allowlisted `/api/v1/label/{name}/values` discovery (emitting a discovery `observability.observed_target` when values are returned), alongside `/api/v1/rules`, `/api/v1/alerts`, and optional `/api/v1/query`.
 - A target you disabled now errors like an unconfigured scope. Also by design. Disabled targets never get a client, so their claims have nowhere to land.
-- Results keep coming back partial with hidden or unsupported warnings. Look at what the credential can actually see, and confirm the target serves `/api/v1/rules` where you think it does. A path prefix slip shows up exactly like this.
+- Results keep coming back partial with hidden or unsupported warnings. Look at what the credential can actually see across the up to 4 read-only GET endpoint patterns per claim (`/api/v1/targets` on Prometheus or `/api/v1/label/{name}/values` per discovery label on Mimir, `/api/v1/rules`, `/api/v1/alerts`, and optional `/api/v1/query`), and confirm the target serves them under the configured `path_prefix`. A path prefix slip shows up exactly like this.
 - Grants deny claims at activation time. Compare your grant registry against [grant.example.json](../../grant.example.json) for scope, version, and schema. One stale version string is enough.
 
 When in doubt, run the collector locally against the same config with a recorded request. The result JSON tells you the state and class, and that's usually enough to pick a lane.
@@ -65,8 +65,8 @@ Exact pins from `go.mod`, with no `replace` directives and no `go.work`. The fil
 
 | Module | Pin |
 | --- | --- |
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.2.0-rc.2` |
-| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.12` |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.2.0-rc.4` |
+| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.21` |
 | `gopkg.in/yaml.v3` | `v3.0.1` |
 
 Go version in `go.mod`: `1.26.11`.

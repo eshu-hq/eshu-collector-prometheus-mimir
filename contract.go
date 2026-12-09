@@ -46,6 +46,10 @@ const (
 	FactKindObservedTarget = "observability.observed_target"
 	// FactKindObservedRule identifies one live rule observation.
 	FactKindObservedRule = "observability.observed_rule"
+	// FactKindActiveAlert identifies one live firing or pending alert observation.
+	FactKindActiveAlert = "observability.active_alert"
+	// FactKindServiceGraphEdge identifies one runtime service-to-service edge.
+	FactKindServiceGraphEdge = "observability.service_graph_edge"
 	// FactKindCoverageWarning identifies one bounded coverage warning.
 	FactKindCoverageWarning = "observability.coverage_warning"
 )
@@ -57,6 +61,8 @@ func FactKinds() []string {
 		FactKindSourceInstance,
 		FactKindObservedTarget,
 		FactKindObservedRule,
+		FactKindActiveAlert,
+		FactKindServiceGraphEdge,
 		FactKindCoverageWarning,
 	}
 }

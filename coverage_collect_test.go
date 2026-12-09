@@ -400,31 +400,27 @@ func TestObservedTargetFactMarksManualResources(t *testing.T) {
 }
 
 // TestObservedRuleFactFingerprintsQueryOnlyRules pins the query-identity
-// path end to end: a rule with no names is keyed by its query fingerprint
-// through normalizeRule into the fact, and the raw query never lands in
-// the payload.
+// path end to end: a query-only rule is keyed by its fingerprint, emits
+// sanitized PromQL, and never leaks non-allowlisted label matcher PII.
 func TestObservedRuleFactFingerprintsQueryOnlyRules(t *testing.T) {
 	t.Parallel()
 
+	rawQuery := `up{service="api", user_email="pii@example.test"} == 0`
+	wantFP := fingerprint(rawQuery)
 	target := TargetConfig{Provider: ProviderPrometheus, ScopeID: "s", InstanceID: "i"}
-	normalized := normalizeRule(ruleGroupResource{}, ruleResource{Query: "up == 0"}, target, time.Now().UTC())
-	if normalized.ProviderObjectID != fingerprint("up == 0") {
-		t.Fatalf("normalizeRule(query only) identity = %q, want the query fingerprint", normalized.ProviderObjectID)
+	normalized := normalizeRule(ruleGroupResource{}, ruleResource{Query: rawQuery}, target, time.Now().UTC())
+	if normalized.ProviderObjectID != wantFP {
+		t.Fatalf("normalizeRule(query only) identity = %q, want %q", normalized.ProviderObjectID, wantFP)
 	}
 	fact, err := newObservedRuleFact(coverageEnvelopeContext(), normalized)
 	if err != nil {
 		t.Fatalf("newObservedRuleFact() error = %v, want nil", err)
 	}
-	if fact.Payload["provider_object_uid"] != fingerprint("up == 0") {
-		t.Errorf("provider_object_uid = %v, want the query fingerprint", fact.Payload["provider_object_uid"])
+	if fact.Payload["provider_object_uid"] != wantFP || fact.Payload["query_fingerprint"] != wantFP || fact.Payload["query_redacted"] != true {
+		t.Errorf("payload = %v, want fingerprint %q and query_redacted=true", fact.Payload, wantFP)
 	}
-	if fact.Payload["query_redacted"] != true {
-		t.Errorf("payload = %v, want the query marked redacted", fact.Payload)
-	}
-	for key, value := range fact.Payload {
-		if text, ok := value.(string); ok && strings.Contains(text, "up == 0") {
-			t.Errorf("payload[%q] quotes the raw query, want redaction", key)
-		}
+	if expr, _ := fact.Payload["expression"].(string); !strings.Contains(expr, `service="api"`) || strings.Contains(expr, "pii@example.test") {
+		t.Errorf("expression = %q, want sanitized structural matcher without PII", expr)
 	}
 }
 

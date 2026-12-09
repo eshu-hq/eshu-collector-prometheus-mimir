@@ -1,6 +1,6 @@
 # Architecture
 
-Prometheus and Mimir speak nearly the same dialect, so one collector handles both. It reads scrape targets where they exist and rules everywhere, then reports the shape of things. Samples, queries, and label values stay home.
+Prometheus and Mimir speak nearly the same dialect, so one collector handles both. It reads active scrape targets on Prometheus, allowlisted structural label values on Mimir, rules and active alerts on both, and optional service-graph rates when enabled, then reports the shape of your observability surface. Raw time-series samples, PII, credentials, and non-allowlisted labels or annotations stay home.
 
 ## The lay of the land
 
@@ -12,7 +12,7 @@ Text version: provider API into this collector, collector into the extension hos
 
 See [Diagrams](../diagrams/README.md) for the picture.
 
-Without the diagram: the claim names a scope, config resolves that scope to one target, and credentials resolve from the environment before any network call. Prometheus targets get asked for active scrape targets. Mimir targets skip that read entirely, because Mimir exposes no scrape-target state and asking would only earn an error. Both providers then get asked for rules. A failed claim emits no facts at all, so you never have to wonder whether a result is half one thing and half another.
+Without the diagram: the claim names a scope, config resolves that scope to one target, and credentials resolve from the environment before any network call. Prometheus targets get asked for active scrape targets (`GET /api/v1/targets?state=active`). Mimir targets skip `/api/v1/targets` (because Mimir exposes no scrape-target state) and instead run allowlisted structural label discovery (`GET /api/v1/label/{name}/values`, one request per discovery label). Both providers then get asked for rules (`GET /api/v1/rules`) and active alerts (`GET /api/v1/alerts`), and optionally service-graph rates (`GET /api/v1/query`) when `collect_service_graph: true` — up to 4 read-only GET endpoint patterns per claim. A failed claim emits no facts at all, so you never have to wonder whether a result is half one thing and half another.
 
 ## Facts you'll receive
 
@@ -21,16 +21,18 @@ This table mirrors the `emittedFacts` in `manifest.yaml`. Keep them in step: upd
 | Fact kind | One per… | Provider read behind it |
 | --- | --- | --- |
 | `observability.source_instance` | configured metric target | your config entry |
-| `observability.observed_target` | live scrape target, Prometheus only | `GET /api/v1/targets?state=active` |
-| `observability.observed_rule` | live recording or alerting rule | `GET /api/v1/rules` |
+| `observability.observed_target` | live scrape target (Prometheus) or allowlisted structural label discovery (Mimir) | `GET /api/v1/targets?state=active` or `GET /api/v1/label/{name}/values` |
+| `observability.observed_rule` | live recording or alerting rule with sanitized PromQL, metric/label refs, and allowlisted metadata | `GET /api/v1/rules` |
+| `observability.active_alert` | live firing or pending alert with allowlisted labels/annotations | `GET /api/v1/alerts` |
+| `observability.service_graph_edge` | optional runtime service-to-service call edge (`collect_service_graph: true`) | `GET /api/v1/query` (`traces_service_graph_request_total`) |
 | `observability.coverage_warning` | gap worth knowing about | any read above that hit a wall |
 
 Warnings cover hidden data, unsupported endpoints, throttling, truncation, and stale evidence. You get facts plus warnings for those, because most of the picture still beats none of it.
 
-The redaction line is firm. Metric samples, raw PromQL, scrape URLs, label values, annotations, tenant IDs, and token values never enter a fact. Where identity matters, facts carry SHA-256 fingerprints and presence flags instead, so Eshu can match things up without stockpiling sensitive strings.
+The structural redaction line is firm. Sanitized PromQL expressions (non-allowlisted label matchers and comments redacted), extracted metric and structural label-matcher references, allowlisted low-cardinality labels and annotations, sanitized URLs (userinfo, query parameters, and fragments stripped), active alerts, and optional service-graph rates are emitted alongside legacy SHA-256 fingerprints and presence flags. Metric PII, non-allowlisted labels and annotations, credentials in scrape/generator/runbook URLs, target error text, tenant IDs, and bearer tokens never enter a fact.
 
 ## Lines it draws
 
-This collector never writes to Prometheus or Mimir and never stores samples. It holds no Postgres, graph, queue, lease, reducer, API, or MCP handle, and it never imports Eshu core internals. `boundary_test.go` enforces that boundary on every test run. MCP, by the way, is a separate Eshu surface entirely, so don't look for query tools here. The collector doesn't build the durable envelope or commit facts either. And it never asks Mimir for scrape targets. That last one sounds small until you've debugged a collector that did.
+This collector never writes to Prometheus or Mimir and never stores raw time-series samples. It holds no Postgres, graph, queue, lease, reducer, API, or MCP handle, and it never imports Eshu core internals. `boundary_test.go` enforces that boundary on every test run. MCP, by the way, is a separate Eshu surface entirely, so don't look for query tools here. The collector doesn't build the durable envelope or commit facts either. And it never asks Mimir for `/api/v1/targets` — it uses allowlisted label discovery on Mimir instead. That last one sounds small until you've debugged a collector that did.
 
 Parity evidence lives in `testdata/8864-parity-prometheus-mimir.json` alongside `parity_test.go` and `parity_signals_test.go`, if you ever need to prove this extraction still behaves like the producer it came from. Regenerate fixtures only from their original source, never from this package's own output. That way lies self-fulfilling tests.

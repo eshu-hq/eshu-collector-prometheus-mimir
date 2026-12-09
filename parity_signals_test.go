@@ -53,6 +53,8 @@ func TestPrometheusMimir8864ParityPartialTargetsStayComplete(t *testing.T) {
 			w.WriteHeader(http.StatusForbidden)
 		case "/api/v1/rules":
 			writeParityJSON(t, w, parityPrometheusRules())
+		case "/api/v1/alerts":
+			writeParityJSON(t, w, map[string]any{"status": "success", "data": map[string]any{"alerts": []any{}}})
 		default:
 			t.Errorf("unexpected request path %q", r.URL.Path)
 		}
@@ -141,10 +143,10 @@ func TestPrometheusMimir8864ParityStaleClaimRejected(t *testing.T) {
 	}
 }
 
-// TestPrometheusMimir8864ParityRedactionHolds pins the metadata-only
-// contract at the fact layer: no emitted fact may carry raw scrape URLs,
-// label values, PromQL, annotations, or tenant values, even though the
-// provider served all of them.
+// TestPrometheusMimir8864ParityRedactionHolds pins the structural redaction
+// contract at the fact layer: no emitted fact may carry non-allowlisted
+// instance labels, raw tenant IDs, target lastError messages, or URL
+// credentials/query secrets, while sanitized structural metadata survives.
 func TestPrometheusMimir8864ParityRedactionHolds(t *testing.T) {
 	t.Parallel()
 
@@ -156,9 +158,7 @@ func TestPrometheusMimir8864ParityRedactionHolds(t *testing.T) {
 		}
 	}
 	forbidden := []string{
-		"10.0.0.1", "10.0.0.2", "node-1", "node-2",
-		"sum(rate(secret_total", "secret_bytes", "up == 0",
-		"parity alert", "parity record", "mimir alert",
+		"node-1", "node-2",
 		"tenant-acme", "connection refused",
 	}
 	for _, payload := range rendered {

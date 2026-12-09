@@ -9,7 +9,7 @@ A word on identity before you fill anything in. Scope and instance IDs are baked
 | Key | What you'll want to know |
 | --- | --- |
 | `targets` | Required, with at least one enabled target. Unknown keys fail closed, so typos stop the show early. |
-| `targets[].provider` | Required: `prometheus` or `mimir`. This decides whether the targets read happens at all. |
+| `targets[].provider` | Required: `prometheus` or `mimir`. Prometheus reads `/api/v1/targets?state=active`; Mimir skips `/api/v1/targets` and runs allowlisted `/api/v1/label/{name}/values` discovery instead. |
 | `targets[].scope_id` | Required. The claim scope selects the target. Duplicate scope IDs fail, thankfully. |
 | `targets[].instance_id` | Required. Recorded as the fact source instance. |
 | `targets[].base_url` | Required. The provider API origin. |
@@ -17,11 +17,14 @@ A word on identity before you fill anything in. Scope and instance IDs are baked
 | `targets[].token_env` | Optional. Names the environment variable holding the Bearer token. Leave it out for credential-free targets, and never inline a token in the file. |
 | `targets[].tenant_id` | Optional literal tenant ID. |
 | `targets[].tenant_id_env` | Optional. Names the environment variable holding the tenant ID, and wins over `tenant_id`. |
-| `targets[].resource_limit` | Bound on records read per target. The example uses `100`, and `0` selects the code default. |
+| `targets[].resource_limit` | Bound on records read per resource class (up to `10000`). The example uses `100`, and `0` selects the code default. |
 | `targets[].stale_after` | Freshness window. The Prometheus example uses `1h`. |
 | `targets[].enabled` | Disabled targets drop out before any client is built. Their claims then fail like an unconfigured scope, so don't be surprised by that error after disabling one. |
 | `targets[].declared_ids` | Declared rule IDs used as comparison hints. The example lists one, `parity.rules:ParityBurn`. |
 | `targets[].observed_only_hint` | Companion hint for declared-vs-observed comparison, which core owns. |
+| `targets[].discovery_labels` | Optional allowlisted structural labels for Mimir `/api/v1/label/{name}/values` discovery (defaults to `job`, `namespace`, `service`, `cluster`; permitted: `job`, `namespace`, `service`, `cluster`, `app`, `env`, `component`, `team`). |
+| `targets[].collect_service_graph` | Optional boolean (`false` by default). When `true`, queries `traces_service_graph_request_total` via `/api/v1/query` into `observability.service_graph_edge` and degrades cleanly with a coverage warning if absent or unsupported. |
+| `targets[].service_graph_window` | Optional rate window for service-graph queries (Go duration, defaults to `5m`, min `1s`, max `24h`). |
 
 Here's a trap worth flagging in friendly terms: there's no `limits` stanza and no `max_result_bytes` key in this collector's config. Sibling collectors have them, which makes copy-paste tempting, but unknown keys get rejected here. The host's `process.stdout_limit_bytes` (64 MiB in the example) is the size guard you actually control.
 
@@ -29,10 +32,10 @@ Here's a trap worth flagging in friendly terms: there's no `limits` stanza and n
 
 Secrets travel by environment-variable name only. `token_env` and `tenant_id_env` name variables the collector process reads at claim time. Name a variable that resolves to nothing and the claim fails closed with an error that names the variable, never a value. Resolved credentials stay out of facts, source URIs, logs, and statuses.
 
-Give the credential only the read access the two GET endpoints need. This repo doesn't name Prometheus or Mimir auth scopes or roles, because the code doesn't define them. Plenty of in-cluster targets need no token at all, and that's fine. Just omit `token_env`.
+Give the credential only the read access the collector's read-only GET endpoints need — up to 4 endpoint patterns per claim (`/api/v1/targets` on Prometheus or `/api/v1/label/{name}/values` per discovery label on Mimir, plus `/api/v1/rules`, `/api/v1/alerts`, and optionally `/api/v1/query` when `collect_service_graph` is enabled). This repo doesn't name Prometheus or Mimir auth scopes or roles, because the code doesn't define them. Plenty of in-cluster targets need no token at all, and that's fine. Just omit `token_env`.
 
 ## Grants
 
-All four kinds are core-owned, so the host needs a live producer grant (core's permission to emit a kind it owns) per kind before it accepts these facts. [grant.example.json](../../grant.example.json) lists the four: scope `prometheus_mimir`, version `0.1.3`, schema `1.0.0`. A test, `manifest_grant_test.go`, keeps the manifest and that example locked together so they can't drift apart quietly.
+All six kinds are core-owned, so the host needs a live producer grant (core's permission to emit a kind it owns) per kind before it accepts these facts. [grant.example.json](../../grant.example.json) lists all six: scope `prometheus_mimir`, version `0.1.3`, schema `1.0.0`. A test, `manifest_grant_test.go`, keeps the manifest and that example locked together so they can't drift apart quietly.
 
 Inside the collector, the handler carries a fail-closed grant stub (see `grant.go`). With an authorizer attached, a missing grant fails the claim terminal as grant-denied with no facts. The real enforcement lives with the host, which checks the live grant registry at install, at activation, and again at emission. Think of the stub as a seatbelt, not the brakes.

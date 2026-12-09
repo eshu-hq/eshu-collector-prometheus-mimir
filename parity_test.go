@@ -144,6 +144,9 @@ func parityScopes() []parityScope {
 				mux.HandleFunc("/api/v1/rules", func(w http.ResponseWriter, r *http.Request) {
 					writeParityJSON(t, w, parityPrometheusRules())
 				})
+				mux.HandleFunc("/api/v1/alerts", func(w http.ResponseWriter, _ *http.Request) {
+					writeParityJSON(t, w, map[string]any{"status": "success", "data": map[string]any{"alerts": []any{}}})
+				})
 			},
 		},
 		{
@@ -186,6 +189,12 @@ func parityScopes() []parityScope {
 						},
 					})
 				})
+				mux.HandleFunc("/api/v1/alerts", func(w http.ResponseWriter, _ *http.Request) {
+					writeParityJSON(t, w, map[string]any{"status": "success", "data": map[string]any{"alerts": []any{}}})
+				})
+				mux.HandleFunc("/api/v1/label/", func(w http.ResponseWriter, _ *http.Request) {
+					writeParityJSON(t, w, map[string]any{"status": "success", "data": []string{}})
+				})
 			},
 			expectNoTarget: true,
 		},
@@ -224,6 +233,9 @@ func parityScopes() []parityScope {
 							},
 						},
 					})
+				})
+				mux.HandleFunc("/api/v1/alerts", func(w http.ResponseWriter, _ *http.Request) {
+					writeParityJSON(t, w, map[string]any{"status": "success", "data": map[string]any{"alerts": []any{}}})
 				})
 			},
 		},
@@ -285,7 +297,7 @@ func parityLiveResult(t *testing.T, ps parityScope) (sdk.Result, *paritySeen) {
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
-	handler := Handler{}
+	handler := Handler{Now: func() time.Time { return parityObservedAt }}
 	result := handler.Handle(context.Background(), Request{
 		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
 		Claim:           parityClaim(ps),

@@ -6,6 +6,8 @@ package collector
 import (
 	"context"
 	"time"
+
+	observabilityv1 "github.com/eshu-hq/eshu-sdk/factschema/observability/v1"
 )
 
 // Failure classes are the bounded provider failure labels stored in workflow
@@ -34,6 +36,10 @@ const (
 	ResourceClassTarget = "target"
 	// ResourceClassRule marks a Prometheus-compatible rule observation.
 	ResourceClassRule = "rule"
+	// ResourceClassAlert marks a live Prometheus-compatible active alert.
+	ResourceClassAlert = "alert"
+	// ResourceClassServiceGraph marks a runtime service-graph edge observation.
+	ResourceClassServiceGraph = "service_graph"
 	// RuleTypeAlerting marks an alerting rule.
 	RuleTypeAlerting = "alerting"
 	// RuleTypeRecording marks a recording rule.
@@ -125,21 +131,26 @@ type SourceInstance struct {
 	TenantRedacted    bool
 }
 
-// Target is one bounded live Prometheus scrape target observation.
+// Target is one bounded live Prometheus scrape target or Mimir label-discovery
+// observation.
 type Target struct {
-	ProviderObjectID   string
-	ScrapePool         string
-	Health             string
-	ScrapeURL          string
-	ScrapeURLRedacted  bool
-	LabelKeys          []string
-	DiscoveredKeys     []string
-	LastScrapeAt       time.Time
-	LastErrorRedacted  bool
-	DeclaredMatchState string
-	FreshnessState     string
-	Outcome            string
-	ManuallyCreated    bool
+	ProviderObjectID      string
+	Job                   string
+	ScrapePool            string
+	Health                string
+	ScrapeURL             string
+	SanitizedScrapeURL    string
+	ScrapeURLRedacted     bool
+	Labels                map[string]string
+	LabelKeys             []string
+	DiscoveredKeys        []string
+	DiscoveredLabelValues []observabilityv1.LabelValueSet
+	LastScrapeAt          time.Time
+	LastErrorRedacted     bool
+	DeclaredMatchState    string
+	FreshnessState        string
+	Outcome               string
+	ManuallyCreated       bool
 }
 
 // Rule is one bounded live Prometheus-compatible rule observation.
@@ -148,16 +159,58 @@ type Rule struct {
 	GroupName          string
 	RuleName           string
 	RuleType           string
+	File               string
 	Health             string
+	State              string
+	For                string
 	Query              string
+	Expression         string
 	QueryRedacted      bool
+	Redacted           bool
+	Labels             map[string]string
+	Annotations        map[string]string
 	LabelKeys          []string
 	AnnotationKeys     []string
+	ReferencedMetrics  []string
+	ReferencedLabels   []observabilityv1.LabelValueSet
+	ActiveAlertCount   *int
 	LastEvaluationAt   time.Time
 	DeclaredMatchState string
 	FreshnessState     string
 	Outcome            string
 	ManuallyCreated    bool
+}
+
+// ActiveAlert is one bounded live firing or pending alert observation.
+type ActiveAlert struct {
+	AlertUID              string
+	Fingerprint           string
+	RuleUID               string
+	RuleName              string
+	GroupName             string
+	State                 string
+	Severity              string
+	Labels                map[string]string
+	Annotations           map[string]string
+	ActiveAt              time.Time
+	SanitizedGeneratorURL string
+	Value                 string
+	Redacted              bool
+}
+
+// ServiceGraphEdge is one bounded runtime service-to-service call edge.
+type ServiceGraphEdge struct {
+	ClientService   string
+	ServerService   string
+	ClientNamespace string
+	ServerNamespace string
+	ConnectionType  string
+	RequestRate     *float64
+	ErrorRate       *float64
+	RequestCount    *int64
+	ErrorCount      *int64
+	P95LatencyMs    *float64
+	WindowSeconds   *int64
 }
 
 // Warning is one bounded coverage or redaction warning.
@@ -169,15 +222,17 @@ type Warning struct {
 
 // CollectionStats carries bounded counters for telemetry and tests.
 type CollectionStats struct {
-	PagesFetched int
-	Targets      int
-	Rules        int
-	Warnings     int
-	Redactions   int
-	RateLimits   int
-	Retries      int
-	Stale        int
-	Partial      bool
+	PagesFetched      int
+	Targets           int
+	Rules             int
+	Alerts            int
+	ServiceGraphEdges int
+	Warnings          int
+	Redactions        int
+	RateLimits        int
+	Retries           int
+	Stale             int
+	Partial           bool
 	// Truncated is true when any resource class hit its client-side
 	// resource_limit cap and dropped provider-returned records.
 	Truncated bool
@@ -185,12 +240,14 @@ type CollectionStats struct {
 
 // CollectionResult is one bounded Prometheus-compatible metadata snapshot.
 type CollectionResult struct {
-	Source     SourceInstance
-	Targets    []Target
-	Rules      []Rule
-	Warnings   []Warning
-	ObservedAt time.Time
-	Stats      CollectionStats
+	Source            SourceInstance
+	Targets           []Target
+	Rules             []Rule
+	Alerts            []ActiveAlert
+	ServiceGraphEdges []ServiceGraphEdge
+	Warnings          []Warning
+	ObservedAt        time.Time
+	Stats             CollectionStats
 }
 
 // EvidenceClient fetches bounded metric metadata for one target.
@@ -203,18 +260,21 @@ type ClientFactory func(TargetConfig) (EvidenceClient, error)
 
 // TargetConfig describes one Prometheus-compatible API target.
 type TargetConfig struct {
-	Provider         string
-	ScopeID          string
-	InstanceID       string
-	BaseURL          string
-	PathPrefix       string
-	Token            string
-	TenantID         string
-	ResourceLimit    int
-	StaleAfter       time.Duration
-	Enabled          bool
-	DeclaredIDs      map[string]struct{}
-	ObservedOnlyHint bool
+	Provider            string
+	ScopeID             string
+	InstanceID          string
+	BaseURL             string
+	PathPrefix          string
+	Token               string
+	TenantID            string
+	ResourceLimit       int
+	StaleAfter          time.Duration
+	Enabled             bool
+	DeclaredIDs         map[string]struct{}
+	ObservedOnlyHint    bool
+	DiscoveryLabels     []string
+	CollectServiceGraph bool
+	ServiceGraphWindow  time.Duration
 }
 
 // String returns a redacted summary so a stray %v never prints credentials.
