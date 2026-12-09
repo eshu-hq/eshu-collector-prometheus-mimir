@@ -17,11 +17,11 @@ This binary serves stdio claims and also carries a **`seed` subcommand**: `colle
 
 ## 3. Write the activation
 
-[config.example.yaml](../../config.example.yaml) shows one Prometheus target and one Mimir target side by side. Set each target's `provider` (`prometheus` reads active scrape targets too; `mimir` reads rules only), keep `host.sourceSystem: prometheus_mimir`, and name secrets by environment variable only. Every key is in [Configuration](../reference/configuration.md) — note there is no `limits` stanza in this collector, whatever a sibling example suggests.
+[config.example.yaml](../../config.example.yaml) shows one Prometheus target and one Mimir target side by side. Set each target's `provider` (`prometheus` reads active scrape targets; `mimir` runs allowlisted label discovery instead), keep `host.sourceSystem: prometheus_mimir`, and name secrets by environment variable only. Every key is in [Configuration](../reference/configuration.md) — note there is no `limits` stanza in this collector, whatever a sibling example suggests.
 
 ## 4. Grants
 
-All four kinds are core-owned, so the host needs a live producer grant per kind. [grant.example.json](../../grant.example.json) lists them; [Configuration](../reference/configuration.md) explains the stub-vs-host split.
+All six kinds are core-owned, so the host needs a live producer grant per kind. [grant.example.json](../../grant.example.json) lists them; [Configuration](../reference/configuration.md) explains the stub-vs-host split.
 
 ## Where next
 

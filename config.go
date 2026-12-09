@@ -178,6 +178,9 @@ func validateTarget(target TargetConfig) (TargetConfig, error) {
 	if target.ServiceGraphWindow < 0 || target.ServiceGraphWindow > maxServiceGraphWindow {
 		return TargetConfig{}, fmt.Errorf("service_graph_window must be between 0 and %s", maxServiceGraphWindow)
 	}
+	if target.ServiceGraphWindow > 0 && target.ServiceGraphWindow < time.Second {
+		return TargetConfig{}, fmt.Errorf("service_graph_window must be at least 1s when set")
+	}
 	discoveryLabels, err := validateDiscoveryLabels(target.DiscoveryLabels)
 	if err != nil {
 		return TargetConfig{}, err

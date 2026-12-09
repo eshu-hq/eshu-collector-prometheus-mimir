@@ -177,6 +177,12 @@ func TestMimirLabelDiscoveryConfigTruncationAndDegradation(t *testing.T) {
 	if _, err := ParseSettings(map[string]any{"targets": []any{overWindow}}, "mimir:s1", nil); err == nil {
 		t.Error("ParseSettings(service_graph_window > 24h) error = nil, want failure")
 	}
+	subSecond := coverageTargetMap("mimir:s1")
+	subSecond["provider"] = ProviderMimir
+	subSecond["service_graph_window"] = "500ms"
+	if _, err := ParseSettings(map[string]any{"targets": []any{subSecond}}, "mimir:s1", nil); err == nil {
+		t.Error("ParseSettings(service_graph_window < 1s) error = nil, want failure")
+	}
 
 	// Custom allowlisted discovery_labels deduplicate and sort.
 	goodTarget := coverageTargetMap("mimir:s1")
