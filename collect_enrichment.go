@@ -85,8 +85,19 @@ func (c HTTPClient) collectMimirLabelDiscovery(ctx context.Context, target Targe
 	limit := normalizedResourceLimit(target.ResourceLimit)
 	discoveredSets := make([]observabilityv1.LabelValueSet, 0, len(labels))
 	discoveredNames := make([]string, 0, len(labels))
+	totalValues := 0
 
 	for _, labelName := range labels {
+		remaining := limit - totalValues
+		if remaining <= 0 {
+			result.Stats.Truncated = true
+			result.Warnings = append(result.Warnings, Warning{
+				ResourceClass: ResourceClassTarget,
+				ResourceID:    "label:" + labelName,
+				Reason:        WarningTruncated,
+			})
+			break
+		}
 		var response apiResponse[[]string]
 		endpoint := "/api/v1/label/" + url.PathEscape(labelName) + "/values"
 		ok, err := c.doJSON(ctx, target, endpoint, nil, &response, result, ResourceClassTarget)
@@ -98,7 +109,7 @@ func (c HTTPClient) collectMimirLabelDiscovery(ctx context.Context, target Targe
 		}
 		result.Stats.PagesFetched++
 
-		values, truncated, redacted := normalizeDiscoveredLabelValues(response.Data, limit)
+		values, truncated, redacted := normalizeDiscoveredLabelValues(response.Data, remaining)
 		if redacted {
 			result.Stats.Redactions++
 		}
@@ -113,6 +124,7 @@ func (c HTTPClient) collectMimirLabelDiscovery(ctx context.Context, target Targe
 		if len(values) == 0 {
 			continue
 		}
+		totalValues += len(values)
 		discoveredNames = append(discoveredNames, labelName)
 		discoveredSets = append(discoveredSets, observabilityv1.LabelValueSet{
 			Name:   labelName,

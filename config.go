@@ -13,7 +13,10 @@ import (
 	"time"
 )
 
-const defaultServiceGraphWindow = 5 * time.Minute
+const (
+	defaultServiceGraphWindow = 5 * time.Minute
+	maxServiceGraphWindow     = 24 * time.Hour
+)
 
 // activationTargetJSON is the operator shape for one metric target. Secrets
 // travel by env reference, never inline.
@@ -172,8 +175,8 @@ func validateTarget(target TargetConfig) (TargetConfig, error) {
 	if target.ResourceLimit == 0 {
 		target.ResourceLimit = defaultResourceLimit
 	}
-	if target.ServiceGraphWindow < 0 {
-		return TargetConfig{}, fmt.Errorf("service_graph_window must be non-negative")
+	if target.ServiceGraphWindow < 0 || target.ServiceGraphWindow > maxServiceGraphWindow {
+		return TargetConfig{}, fmt.Errorf("service_graph_window must be between 0 and %s", maxServiceGraphWindow)
 	}
 	discoveryLabels, err := validateDiscoveryLabels(target.DiscoveryLabels)
 	if err != nil {

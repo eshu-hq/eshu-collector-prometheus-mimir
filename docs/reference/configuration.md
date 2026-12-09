@@ -24,7 +24,7 @@ A word on identity before you fill anything in. Scope and instance IDs are baked
 | `targets[].observed_only_hint` | Companion hint for declared-vs-observed comparison, which core owns. |
 | `targets[].discovery_labels` | Optional allowlisted structural labels for Mimir `/api/v1/label/{name}/values` discovery (defaults to `job`, `namespace`, `service`, `cluster`; permitted: `job`, `namespace`, `service`, `cluster`, `app`, `env`, `component`, `team`). |
 | `targets[].collect_service_graph` | Optional boolean (`false` by default). When `true`, queries `traces_service_graph_request_total` via `/api/v1/query` into `observability.service_graph_edge` and degrades cleanly with a coverage warning if absent or unsupported. |
-| `targets[].service_graph_window` | Optional rate window for service-graph queries (Go duration, defaults to `5m`). |
+| `targets[].service_graph_window` | Optional rate window for service-graph queries (Go duration, defaults to `5m`, max `24h`). |
 
 Here's a trap worth flagging in friendly terms: there's no `limits` stanza and no `max_result_bytes` key in this collector's config. Sibling collectors have them, which makes copy-paste tempting, but unknown keys get rejected here. The host's `process.stdout_limit_bytes` (64 MiB in the example) is the size guard you actually control.
 
@@ -32,7 +32,7 @@ Here's a trap worth flagging in friendly terms: there's no `limits` stanza and n
 
 Secrets travel by environment-variable name only. `token_env` and `tenant_id_env` name variables the collector process reads at claim time. Name a variable that resolves to nothing and the claim fails closed with an error that names the variable, never a value. Resolved credentials stay out of facts, source URIs, logs, and statuses.
 
-Give the credential only the read access the collector's read-only GET endpoints need — up to 5 endpoints across the two providers: `/api/v1/targets` on Prometheus or `/api/v1/label/{name}/values` on Mimir, plus `/api/v1/rules`, `/api/v1/alerts`, and optionally `/api/v1/query` when `collect_service_graph` is enabled. This repo doesn't name Prometheus or Mimir auth scopes or roles, because the code doesn't define them. Plenty of in-cluster targets need no token at all, and that's fine. Just omit `token_env`.
+Give the credential only the read access the collector's read-only GET endpoints need — up to 4 endpoint patterns per claim (`/api/v1/targets` on Prometheus or `/api/v1/label/{name}/values` per discovery label on Mimir, plus `/api/v1/rules`, `/api/v1/alerts`, and optionally `/api/v1/query` when `collect_service_graph` is enabled). This repo doesn't name Prometheus or Mimir auth scopes or roles, because the code doesn't define them. Plenty of in-cluster targets need no token at all, and that's fine. Just omit `token_env`.
 
 ## Grants
 

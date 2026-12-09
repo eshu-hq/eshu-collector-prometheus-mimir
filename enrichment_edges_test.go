@@ -171,6 +171,12 @@ func TestMimirLabelDiscoveryConfigTruncationAndDegradation(t *testing.T) {
 	if _, err := ParseSettings(map[string]any{"targets": []any{badTarget}}, "mimir:s1", nil); err == nil {
 		t.Error("ParseSettings(disallowed discovery_label) error = nil, want failure")
 	}
+	overWindow := coverageTargetMap("mimir:s1")
+	overWindow["provider"] = ProviderMimir
+	overWindow["service_graph_window"] = "25h"
+	if _, err := ParseSettings(map[string]any{"targets": []any{overWindow}}, "mimir:s1", nil); err == nil {
+		t.Error("ParseSettings(service_graph_window > 24h) error = nil, want failure")
+	}
 
 	// Custom allowlisted discovery_labels deduplicate and sort.
 	goodTarget := coverageTargetMap("mimir:s1")
@@ -227,6 +233,37 @@ func TestMimirLabelDiscoveryConfigTruncationAndDegradation(t *testing.T) {
 	}
 	if got := result.Targets[0].DiscoveredLabelValues[0].Values; !slices.Equal(got, []string{"billing", "checkout"}) {
 		t.Errorf("discovered values = %v, want capped [billing checkout]", got)
+	}
+
+	// Class-wide resource_limit caps total discovered values across multiple labels.
+	budgetMux := http.NewServeMux()
+	budgetMux.HandleFunc("/api/v1/label/env/values", func(w http.ResponseWriter, _ *http.Request) {
+		writeCoverageJSON(t, w, map[string]any{"status": "success", "data": []string{"prod", "staging"}})
+	})
+	budgetMux.HandleFunc("/api/v1/label/service/values", func(w http.ResponseWriter, _ *http.Request) {
+		writeCoverageJSON(t, w, map[string]any{"status": "success", "data": []string{"checkout", "billing"}})
+	})
+	budgetMux.HandleFunc("/api/v1/rules", func(w http.ResponseWriter, _ *http.Request) {
+		writeCoverageJSON(t, w, coverageRulesBody())
+	})
+	budgetMux.HandleFunc("/api/v1/alerts", func(w http.ResponseWriter, _ *http.Request) {
+		writeCoverageJSON(t, w, map[string]any{"status": "success", "data": map[string]any{"alerts": []any{}}})
+	})
+	budgetSrv := httptest.NewServer(budgetMux)
+	defer budgetSrv.Close()
+	budgetClient, err := NewHTTPClient(HTTPClientConfig{BaseURL: budgetSrv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	budgetTarget := coverageClientTarget(t, budgetSrv.URL, 2)
+	budgetTarget.Provider = ProviderMimir
+	budgetTarget.DiscoveryLabels = []string{"env", "service"}
+	budgetRes, err := budgetClient.CollectObservedMetadata(context.Background(), budgetTarget)
+	if err != nil {
+		t.Fatalf("CollectObservedMetadata(class budget) error = %v", err)
+	}
+	if !budgetRes.Stats.Truncated || len(budgetRes.Targets) != 1 || len(budgetRes.Targets[0].DiscoveredLabelValues) != 1 {
+		t.Fatalf("class-wide budget result = %+v (truncated=%v), want 1 label set truncated at limit=2", budgetRes.Targets, budgetRes.Stats.Truncated)
 	}
 
 	// Transport 418 on label discovery returns error.

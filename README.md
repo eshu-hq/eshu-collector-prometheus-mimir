@@ -17,7 +17,7 @@ In words: the provider answers, this collector translates, the host validates, a
 
 Pick it up when Eshu should know which scrape targets (or Mimir structural labels), recording or alerting rules, active alerts, and optional service-graph edges a Prometheus or Mimir instance truly serves right now.
 
-Put it back down if you want arbitrary metric series, ad-hoc PromQL, or a replacement for either system. It reads up to 5 read-only GET endpoints (`/api/v1/targets` on Prometheus or `/api/v1/label/{name}/values` on Mimir, plus `/api/v1/rules`, `/api/v1/alerts`, and optionally `/api/v1/query` when `collect_service_graph: true`), and it writes nothing to the provider.
+Put it back down if you want arbitrary metric series, ad-hoc PromQL, or a replacement for either system. It reads up to 4 read-only GET endpoint patterns per claim (`/api/v1/targets` on Prometheus or `/api/v1/label/{name}/values` per discovery label on Mimir, plus `/api/v1/rules`, `/api/v1/alerts`, and optionally `/api/v1/query` when `collect_service_graph: true`), and it writes nothing to the provider.
 
 ## Fastest smoke test
 
