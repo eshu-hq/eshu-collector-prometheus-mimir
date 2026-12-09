@@ -5,6 +5,7 @@ package collector
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -18,7 +19,7 @@ import (
 const (
 	defaultHTTPTimeout   = 30 * time.Second
 	defaultResourceLimit = 100
-	maxResourceLimit     = 500
+	maxResourceLimit     = 10000
 	maxHTTPRetries       = 2
 	targetsEndpoint      = "/api/v1/targets"
 	rulesEndpoint        = "/api/v1/rules"
@@ -27,10 +28,15 @@ const (
 	rulesResourceClass   = ResourceClassRule
 )
 
+type clockSource struct {
+	now func() time.Time
+}
+
 // HTTPClient reads bounded Prometheus-compatible metadata through REST APIs.
 type HTTPClient struct {
 	baseURL    *url.URL
 	httpClient transport.HTTPDoer
+	clock      *clockSource
 }
 
 type apiResponse[T any] struct {
@@ -104,19 +110,24 @@ type ruleGroupResource struct {
 }
 
 type ruleResource struct {
-	Name           string         `json:"name"`
-	Type           string         `json:"type"`
-	Health         string         `json:"health"`
-	Query          string         `json:"query"`
-	LastEvaluation string         `json:"lastEvaluation"`
-	Labels         map[string]any `json:"labels"`
-	Annotations    map[string]any `json:"annotations"`
+	Name           string            `json:"name"`
+	Type           string            `json:"type"`
+	State          string            `json:"state"`
+	Health         string            `json:"health"`
+	Query          string            `json:"query"`
+	Duration       float64           `json:"duration"`
+	For            string            `json:"for"`
+	LastEvaluation string            `json:"lastEvaluation"`
+	Labels         map[string]any    `json:"labels"`
+	Annotations    map[string]any    `json:"annotations"`
+	Alerts         []json.RawMessage `json:"alerts"`
 }
 
 // HTTPClientConfig configures the bounded Prometheus-compatible REST client.
 type HTTPClientConfig struct {
 	BaseURL string
 	Client  transport.HTTPDoer
+	Now     func() time.Time
 }
 
 // NewHTTPClient builds a bounded Prometheus-compatible REST client.
@@ -129,11 +140,22 @@ func NewHTTPClient(config HTTPClientConfig) (HTTPClient, error) {
 	if client == nil {
 		client = transport.DefaultHTTPClient(defaultHTTPTimeout)
 	}
-	return HTTPClient{baseURL: base, httpClient: client}, nil
+	var clock *clockSource
+	if config.Now != nil {
+		clock = &clockSource{now: config.Now}
+	}
+	return HTTPClient{baseURL: base, httpClient: client, clock: clock}, nil
 }
 
-// CollectObservedMetadata fetches target and rule metadata without retaining
-// metric samples, raw PromQL, target addresses, label values, or tenant IDs.
+func (c HTTPClient) currentTime() time.Time {
+	if c.clock != nil && c.clock.now != nil {
+		return c.clock.now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+// CollectObservedMetadata fetches target, rule, active alert, label-discovery,
+// and optional service-graph metadata while enforcing structural redaction.
 func (c HTTPClient) CollectObservedMetadata(ctx context.Context, target TargetConfig) (CollectionResult, error) {
 	provider := normalizedProvider(target.Provider)
 	if provider != ProviderPrometheus && provider != ProviderMimir {
@@ -144,7 +166,7 @@ func (c HTTPClient) CollectObservedMetadata(ctx context.Context, target TargetCo
 			Provider:         provider,
 			SourceInstanceID: strings.TrimSpace(target.InstanceID),
 		},
-		ObservedAt: time.Now().UTC(),
+		ObservedAt: c.currentTime(),
 	}
 	if tenant := strings.TrimSpace(target.TenantID); tenant != "" {
 		result.Source.TenantPresent = true
@@ -155,12 +177,26 @@ func (c HTTPClient) CollectObservedMetadata(ctx context.Context, target TargetCo
 		if err := c.collectTargets(ctx, target, &result); err != nil {
 			return result, err
 		}
+	} else {
+		if err := c.collectMimirLabelDiscovery(ctx, target, &result); err != nil {
+			return result, err
+		}
 	}
 	if err := c.collectRules(ctx, target, &result); err != nil {
 		return result, err
 	}
+	if err := c.collectAlerts(ctx, target, &result); err != nil {
+		return result, err
+	}
+	if target.CollectServiceGraph {
+		if err := c.collectServiceGraph(ctx, target, &result); err != nil {
+			return result, err
+		}
+	}
 	result.Stats.Targets = len(result.Targets)
 	result.Stats.Rules = len(result.Rules)
+	result.Stats.Alerts = len(result.Alerts)
+	result.Stats.ServiceGraphEdges = len(result.ServiceGraphEdges)
 	result.Stats.Warnings = len(result.Warnings)
 	return result, nil
 }
@@ -225,7 +261,7 @@ func (c HTTPClient) collectRules(ctx context.Context, target TargetConfig, resul
 				continue
 			}
 			result.Rules = append(result.Rules, normalized)
-			recordObservationStats(normalized.FreshnessState, normalized.QueryRedacted, result)
+			recordObservationStats(normalized.FreshnessState, normalized.QueryRedacted || normalized.Redacted, result)
 			if normalized.FreshnessState == FreshnessStale {
 				result.Warnings = append(result.Warnings, Warning{
 					ResourceClass: ResourceClassRule,
@@ -309,11 +345,17 @@ func (c HTTPClient) doJSON(
 // its bounded failure operation token. An unknown endpoint keeps a blank
 // token and claim handling falls back to its stage operation.
 func prometheusOperationForEndpoint(endpoint string) string {
-	switch endpoint {
-	case targetsEndpoint:
+	switch {
+	case endpoint == targetsEndpoint:
 		return "list_targets"
-	case rulesEndpoint:
+	case endpoint == rulesEndpoint:
 		return "list_rules"
+	case endpoint == alertsEndpoint:
+		return "list_alerts"
+	case endpoint == queryEndpoint:
+		return "query_service_graph"
+	case strings.HasPrefix(endpoint, "/api/v1/label/") && strings.HasSuffix(endpoint, "/values"):
+		return "list_label_values"
 	default:
 		return ""
 	}
@@ -335,136 +377,4 @@ func (c HTTPClient) handleStatus(resp *http.Response, result *CollectionResult, 
 	result.Warnings = append(result.Warnings, warning)
 	result.Stats.Partial = true
 	return false, nil
-}
-
-func normalizeTarget(raw targetResource, target TargetConfig, observedAt time.Time) Target {
-	scrapeURL := strings.TrimSpace(raw.ScrapeURL)
-	labelKeys := sortedKeys(raw.Labels)
-	discoveredKeys := sortedKeys(raw.DiscoveredLabels)
-	identity := targetIdentity(raw, labelKeys, discoveredKeys)
-	out := Target{
-		ProviderObjectID:   identity,
-		ScrapePool:         strings.TrimSpace(raw.ScrapePool),
-		Health:             strings.TrimSpace(raw.Health),
-		ScrapeURLRedacted:  scrapeURL != "",
-		LabelKeys:          labelKeys,
-		DiscoveredKeys:     discoveredKeys,
-		LastScrapeAt:       parseProviderTime(raw.LastScrape),
-		LastErrorRedacted:  strings.TrimSpace(raw.LastError) != "",
-		DeclaredMatchState: declaredMatchState(target, identity),
-	}
-	if isStale(out.LastScrapeAt, observedAt, target.StaleAfter) {
-		out.FreshnessState = FreshnessStale
-		out.Outcome = OutcomeStale
-	}
-	if target.ObservedOnlyHint && out.DeclaredMatchState != MatchStateMatchedDeclared {
-		out.ManuallyCreated = true
-	}
-	return out
-}
-
-func normalizeRule(group ruleGroupResource, raw ruleResource, target TargetConfig, observedAt time.Time) Rule {
-	groupName := strings.TrimSpace(group.Name)
-	ruleName := strings.TrimSpace(raw.Name)
-	identity := ruleIdentity(groupName, ruleName, raw.Query)
-	out := Rule{
-		ProviderObjectID:   identity,
-		GroupName:          groupName,
-		RuleName:           ruleName,
-		RuleType:           strings.TrimSpace(raw.Type),
-		Health:             strings.TrimSpace(raw.Health),
-		QueryRedacted:      strings.TrimSpace(raw.Query) != "",
-		LabelKeys:          sortedKeys(raw.Labels),
-		AnnotationKeys:     sortedKeys(raw.Annotations),
-		LastEvaluationAt:   parseProviderTime(raw.LastEvaluation),
-		DeclaredMatchState: declaredMatchState(target, identity),
-	}
-	if isStale(out.LastEvaluationAt, observedAt, target.StaleAfter) {
-		out.FreshnessState = FreshnessStale
-		out.Outcome = OutcomeStale
-	}
-	if target.ObservedOnlyHint && out.DeclaredMatchState != MatchStateMatchedDeclared {
-		out.ManuallyCreated = true
-	}
-	return out
-}
-
-func recordObservationStats(freshness string, redacted bool, result *CollectionResult) {
-	if freshness == FreshnessStale {
-		result.Stats.Stale++
-	}
-	if redacted {
-		result.Stats.Redactions++
-	}
-}
-
-func targetIdentity(raw targetResource, labelKeys []string, discoveredKeys []string) string {
-	scrapePool := strings.TrimSpace(raw.ScrapePool)
-	scrapeURL := strings.TrimSpace(raw.ScrapeURL)
-	if scrapePool == "" && scrapeURL == "" && len(labelKeys) == 0 && len(discoveredKeys) == 0 {
-		return ""
-	}
-	return fingerprintJoined(scrapePool, scrapeURL, strings.Join(labelKeys, ","), strings.Join(discoveredKeys, ","))
-}
-
-func ruleIdentity(groupName string, ruleName string, query string) string {
-	switch {
-	case groupName != "" && ruleName != "":
-		return groupName + ":" + ruleName
-	case groupName != "":
-		return "group:" + groupName
-	case ruleName != "":
-		return "rule:" + ruleName
-	case strings.TrimSpace(query) != "":
-		return fingerprint(query)
-	default:
-		return ""
-	}
-}
-
-func declaredMatchState(target TargetConfig, id string) string {
-	if _, ok := target.DeclaredIDs[strings.TrimSpace(id)]; ok {
-		return MatchStateMatchedDeclared
-	}
-	return MatchStateNotCompared
-}
-
-func normalizedResourceLimit(value int) int {
-	switch {
-	case value <= 0:
-		return defaultResourceLimit
-	case value > maxResourceLimit:
-		return maxResourceLimit
-	default:
-		return value
-	}
-}
-
-func parseProviderTime(value string) time.Time {
-	if strings.TrimSpace(value) == "" {
-		return time.Time{}
-	}
-	parsed, err := time.Parse(prometheusTimeLayout, strings.TrimSpace(value))
-	if err != nil {
-		return time.Time{}
-	}
-	return parsed.UTC()
-}
-
-func normalizedProvider(provider string) string {
-	switch strings.ToLower(strings.TrimSpace(provider)) {
-	case "", ProviderPrometheus:
-		return ProviderPrometheus
-	case ProviderMimir:
-		return ProviderMimir
-	default:
-		return strings.TrimSpace(provider)
-	}
-}
-
-func isStale(updatedAt time.Time, observedAt time.Time, staleAfter time.Duration) bool {
-	if staleAfter <= 0 || updatedAt.IsZero() || observedAt.IsZero() {
-		return false
-	}
-	return updatedAt.UTC().Before(observedAt.UTC().Add(-staleAfter))
 }

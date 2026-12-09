@@ -25,6 +25,8 @@ func newSourceInstanceFact(ctx EnvelopeContext, source SourceInstance, stats Col
 	payload := basePayload(ctx, OutcomeObserved, FreshnessCurrent)
 	payload["resource_count"] = stats.Targets
 	payload["rule_count"] = stats.Rules
+	payload["alert_count"] = stats.Alerts
+	payload["service_graph_edge_count"] = stats.ServiceGraphEdges
 	payload["warning_count"] = stats.Warnings
 	payload["pages_fetched"] = stats.PagesFetched
 	payload["partial"] = stats.Partial
@@ -93,18 +95,25 @@ func newObservedTargetFact(ctx EnvelopeContext, target Target) (sdk.Fact, error)
 		payload["drift_candidate_reason"] = WarningManualProviderResource
 	}
 	setRedactionState(payload)
+	sanitizedScrapeURL := firstNonBlank(target.SanitizedScrapeURL, sanitizeStrictURL(target.ScrapeURL))
 	if err := mergeContractPayload(payload, func() (map[string]any, error) {
 		return factschema.EncodeObservabilityObservedTarget(observabilityv1.ObservedTarget{
-			SourceInstanceID:     ctx.SourceInstanceID,
-			ProviderObjectUID:    recordID,
-			Provider:             stringPtr(sourceKind(ctx)),
-			SourceKind:           stringPtr(sourceKind(ctx)),
-			SourceClass:          stringPtr(SourceClassObserved),
-			ResourceClass:        stringPtr(ResourceClassTarget),
-			Outcome:              stringPtr(normalizedOutcome(target.Outcome)),
-			FreshnessState:       stringPtr(normalizedFreshness(target.FreshnessState)),
-			DriftCandidateReason: optionalStringPtr(payloadString(payload, "drift_candidate_reason")),
-			DeclaredMatchState:   stringPtr(firstNonBlank(target.DeclaredMatchState, MatchStateNotCompared)),
+			SourceInstanceID:      ctx.SourceInstanceID,
+			ProviderObjectUID:     recordID,
+			Provider:              stringPtr(sourceKind(ctx)),
+			SourceKind:            stringPtr(sourceKind(ctx)),
+			SourceClass:           stringPtr(SourceClassObserved),
+			ResourceClass:         stringPtr(ResourceClassTarget),
+			Outcome:               stringPtr(normalizedOutcome(target.Outcome)),
+			FreshnessState:        stringPtr(normalizedFreshness(target.FreshnessState)),
+			DriftCandidateReason:  optionalStringPtr(payloadString(payload, "drift_candidate_reason")),
+			DeclaredMatchState:    stringPtr(firstNonBlank(target.DeclaredMatchState, MatchStateNotCompared)),
+			Job:                   optionalStringPtr(target.Job),
+			SanitizedScrapeURL:    optionalStringPtr(sanitizedScrapeURL),
+			ScrapePool:            optionalStringPtr(target.ScrapePool),
+			Health:                optionalStringPtr(target.Health),
+			Labels:                target.Labels,
+			DiscoveredLabelValues: target.DiscoveredLabelValues,
 		})
 	}); err != nil {
 		return sdk.Fact{}, err
@@ -150,7 +159,10 @@ func newObservedRuleFact(ctx EnvelopeContext, rule Rule) (sdk.Fact, error) {
 	setStringSlice(payload, "label_keys", rule.LabelKeys)
 	setStringSlice(payload, "annotation_keys", rule.AnnotationKeys)
 	setTimePayload(payload, "last_evaluation_at", rule.LastEvaluationAt)
-	if strings.TrimSpace(rule.Query) != "" || rule.QueryRedacted {
+	if fp := fingerprint(rule.Query); fp != "" {
+		payload["query_fingerprint"] = fp
+	}
+	if rule.QueryRedacted {
 		payload["query_redacted"] = true
 	}
 	if rule.ManuallyCreated {
@@ -172,6 +184,20 @@ func newObservedRuleFact(ctx EnvelopeContext, rule Rule) (sdk.Fact, error) {
 			FreshnessState:       stringPtr(normalizedFreshness(rule.FreshnessState)),
 			DriftCandidateReason: optionalStringPtr(payloadString(payload, "drift_candidate_reason")),
 			DeclaredMatchState:   stringPtr(firstNonBlank(rule.DeclaredMatchState, MatchStateNotCompared)),
+			Title:                optionalStringPtr(rule.RuleName),
+			GroupName:            optionalStringPtr(rule.GroupName),
+			Namespace:            optionalStringPtr(rule.Labels["namespace"]),
+			File:                 optionalStringPtr(rule.File),
+			RuleType:             optionalStringPtr(rule.RuleType),
+			Expression:           optionalStringPtr(rule.Expression),
+			State:                optionalStringPtr(rule.State),
+			For:                  optionalStringPtr(rule.For),
+			Labels:               rule.Labels,
+			Annotations:          rule.Annotations,
+			ReferencedMetrics:    rule.ReferencedMetrics,
+			ReferencedLabels:     rule.ReferencedLabels,
+			ActiveAlertCount:     rule.ActiveAlertCount,
+			LastEvaluationAt:     optionalTimePtr(rule.LastEvaluationAt),
 		})
 	}); err != nil {
 		return sdk.Fact{}, err

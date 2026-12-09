@@ -58,10 +58,10 @@ func loadManifest(t *testing.T) manifestDoc {
 	return doc
 }
 
-// TestManifestDeclaresTheFourObservabilityKinds keeps the manifest, the
+// TestManifestDeclaresTheObservabilityKinds keeps the manifest, the
 // contract the handler emits against, and the pinned SDK in step: every kind
 // is declared once at schema 1.0.0 with reported confidence.
-func TestManifestDeclaresTheFourObservabilityKinds(t *testing.T) {
+func TestManifestDeclaresTheObservabilityKinds(t *testing.T) {
 	t.Parallel()
 
 	manifest := loadManifest(t)

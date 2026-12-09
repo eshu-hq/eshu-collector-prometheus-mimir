@@ -8,7 +8,8 @@
 // the host writes one bounded collector-sdk/v1alpha1 request to stdin and
 // reads one result from stdout. A claim names one metric source scope; the
 // collector reads bounded Prometheus-compatible metadata (targets on
-// Prometheus only, rules on both providers) and emits the four core
+// Prometheus, allowlisted label discovery on Mimir, rules and active alerts
+// on both providers, and optional service-graph edges) and emits the six core
 // observability kinds at schema 1.0.0. It is pre-release and holds no
 // producer authority until its reviewed cutover.
 //
@@ -21,9 +22,13 @@
 // not this package, builds the core fact envelope, validates the result, and
 // owns claims and commits.
 //
-// Evidence is metadata-only: metric samples, raw PromQL, scrape URLs, label
-// values, annotations, tenant IDs, and token values never leave the provider
-// response. Facts carry presence flags and SHA-256 fingerprints instead.
+// Structural redaction: sanitized PromQL expressions, extracted metric and
+// structural label-matcher references, allowlisted low-cardinality labels and
+// annotations, sanitized URLs (userinfo, query, and fragment stripped), active
+// alerts, and optional service-graph rates are emitted alongside legacy
+// presence flags and SHA-256 fingerprints. Metric PII, non-allowlisted labels
+// and annotations, raw URL credentials, tenant IDs, target lastError messages,
+// and bearer tokens never enter facts, source URIs, logs, or statuses.
 // Credentials resolve from environment variables named in the activation
 // config and never enter facts, source URIs, logs, or statuses.
 package collector

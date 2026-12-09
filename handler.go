@@ -50,7 +50,7 @@ func (h Handler) newClient(target TargetConfig) (EvidenceClient, error) {
 	if h.NewClient != nil {
 		return h.NewClient(target)
 	}
-	return NewHTTPClient(HTTPClientConfig{BaseURL: target.BaseURL})
+	return NewHTTPClient(HTTPClientConfig{BaseURL: target.BaseURL, Now: h.Now})
 }
 
 // Handle collects the metric target named by the claim and returns the SDK
@@ -167,8 +167,10 @@ func buildFacts(ctx EnvelopeContext, result CollectionResult) ([]sdk.Fact, error
 	stats := result.Stats
 	stats.Targets = len(result.Targets)
 	stats.Rules = len(result.Rules)
+	stats.Alerts = len(result.Alerts)
+	stats.ServiceGraphEdges = len(result.ServiceGraphEdges)
 	stats.Warnings = len(result.Warnings)
-	out := make([]sdk.Fact, 0, 1+len(result.Targets)+len(result.Rules)+len(result.Warnings))
+	out := make([]sdk.Fact, 0, 1+len(result.Targets)+len(result.Rules)+len(result.Alerts)+len(result.ServiceGraphEdges)+len(result.Warnings))
 	source, err := newSourceInstanceFact(ctx, result.Source, stats)
 	if err != nil {
 		return nil, err
@@ -183,6 +185,20 @@ func buildFacts(ctx EnvelopeContext, result CollectionResult) ([]sdk.Fact, error
 	}
 	for _, rule := range result.Rules {
 		fact, err := newObservedRuleFact(ctx, rule)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, fact)
+	}
+	for _, alert := range result.Alerts {
+		fact, err := newActiveAlertFact(ctx, alert)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, fact)
+	}
+	for _, edge := range result.ServiceGraphEdges {
+		fact, err := newServiceGraphEdgeFact(ctx, edge)
 		if err != nil {
 			return nil, err
 		}

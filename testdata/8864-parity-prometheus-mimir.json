@@ -3,33 +3,20 @@
   "schema_version": "1",
   "scopes": [
     {
-      "scope_id": "prometheus:parity:prod",
-      "source_system": "prometheus_mimir",
-      "scope_kind": "metric_source",
       "collector_kind": "prometheus_mimir",
-      "partition_key": "prometheus-parity",
-      "metadata": {
-        "instance_id": "prometheus-parity",
-        "provider": "prometheus"
-      },
-      "generation_id": "prometheus-mimir:8864:prod:1",
-      "observed_at": "2026-10-01T12:00:00Z",
-      "trigger_kind": "snapshot",
       "facts": [
         {
-          "fact_kind": "observability.source_instance",
-          "stable_fact_key": "observability.source_instance:prometheus-mimir:8864:prod:1:31c54349f87d7d00b6be1f83b59eb0adf6b70fbf8a808e857e45efcdfd4fa880",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.source_instance",
           "fencing_token": 7,
-          "source_confidence": "reported",
           "payload": {
+            "alert_count": 0,
             "collector_instance_id": "collector-prometheus-parity",
             "freshness_state": "current",
             "generation_id": "prometheus-mimir:8864:prod:1",
             "observed_at": "2026-10-01T12:00:00Z",
             "outcome": "observed",
-            "pages_fetched": 2,
+            "pages_fetched": 3,
             "partial": false,
             "provenance": {
               "provider": "prometheus",
@@ -42,21 +29,22 @@
             "resource_count": 2,
             "rule_count": 2,
             "scope_id": "prometheus:parity:prod",
+            "service_graph_edge_count": 0,
             "source_class": "observed",
             "source_instance_id": "prometheus-parity",
             "source_kind": "prometheus",
             "truncated": false,
             "warning_count": 4
           },
-          "source_record_id": "prometheus-parity"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "prometheus-parity",
+          "stable_fact_key": "observability.source_instance:prometheus-mimir:8864:prod:1:31c54349f87d7d00b6be1f83b59eb0adf6b70fbf8a808e857e45efcdfd4fa880"
         },
         {
-          "fact_kind": "observability.observed_target",
-          "stable_fact_key": "observability.observed_target:prometheus-mimir:8864:prod:1:df472b5ce95df9abbf121167019ddc24d6bfd1de07292156e8e1c620c8f5c397",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.observed_target",
           "fencing_token": 7,
-          "source_confidence": "reported",
           "payload": {
             "collector_instance_id": "collector-prometheus-parity",
             "declared_match_state": "not_compared",
@@ -68,10 +56,14 @@
             "freshness_state": "stale",
             "generation_id": "prometheus-mimir:8864:prod:1",
             "health": "up",
+            "job": "node",
             "label_keys": [
               "instance",
               "job"
             ],
+            "labels": {
+              "job": "node"
+            },
             "last_scrape_at": "2026-09-30T12:00:00Z",
             "manually_created": true,
             "observed_at": "2026-10-01T12:00:00Z",
@@ -86,23 +78,25 @@
             "redaction_state": "applied",
             "redaction_version": "observability-live-prometheus-mimir-v1",
             "resource_class": "target",
+            "sanitized_scrape_url": "http://10.0.0.1:9100/metrics",
             "scope_id": "prometheus:parity:prod",
             "scrape_pool": "nodes",
-            "scrape_url_present": false,
+            "scrape_url_fingerprint": "sha256:7d864f3f05cc9c37728cec52dbf769f4cfdb3e1040f3fd0c643543bbb6f44ba9",
+            "scrape_url_present": true,
             "scrape_url_redacted": true,
             "source_class": "observed",
             "source_instance_id": "prometheus-parity",
             "source_kind": "prometheus"
           },
-          "source_record_id": "sha256:5e71f3a2c4c316d599a8c3eccac5d66f9adfbf6dea5716137a9cc0ae592aff21"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "sha256:5e71f3a2c4c316d599a8c3eccac5d66f9adfbf6dea5716137a9cc0ae592aff21",
+          "stable_fact_key": "observability.observed_target:prometheus-mimir:8864:prod:1:df472b5ce95df9abbf121167019ddc24d6bfd1de07292156e8e1c620c8f5c397"
         },
         {
-          "fact_kind": "observability.observed_target",
-          "stable_fact_key": "observability.observed_target:prometheus-mimir:8864:prod:1:972fd3380e04987e68756a582ca3fa0fe8a43b9eb34568f198a1ba89092ecabe",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.observed_target",
           "fencing_token": 7,
-          "source_confidence": "reported",
           "payload": {
             "collector_instance_id": "collector-prometheus-parity",
             "declared_match_state": "not_compared",
@@ -113,10 +107,14 @@
             "freshness_state": "stale",
             "generation_id": "prometheus-mimir:8864:prod:1",
             "health": "down",
+            "job": "node",
             "label_keys": [
               "instance",
               "job"
             ],
+            "labels": {
+              "job": "node"
+            },
             "last_error_redacted": true,
             "last_scrape_at": "2026-01-01T00:00:00Z",
             "manually_created": true,
@@ -132,35 +130,47 @@
             "redaction_state": "applied",
             "redaction_version": "observability-live-prometheus-mimir-v1",
             "resource_class": "target",
+            "sanitized_scrape_url": "http://10.0.0.2:9100/metrics",
             "scope_id": "prometheus:parity:prod",
             "scrape_pool": "nodes",
-            "scrape_url_present": false,
+            "scrape_url_fingerprint": "sha256:5843b188318ae0da75d44636d00e9e2f1354b6f2307962c68eae019b31db05bb",
+            "scrape_url_present": true,
             "scrape_url_redacted": true,
             "source_class": "observed",
             "source_instance_id": "prometheus-parity",
             "source_kind": "prometheus"
           },
-          "source_record_id": "sha256:07150ba241bc1a0abe87482b785231dfd4e51f03ff40bc8ec7f91c88b3a37a87"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "sha256:07150ba241bc1a0abe87482b785231dfd4e51f03ff40bc8ec7f91c88b3a37a87",
+          "stable_fact_key": "observability.observed_target:prometheus-mimir:8864:prod:1:972fd3380e04987e68756a582ca3fa0fe8a43b9eb34568f198a1ba89092ecabe"
         },
         {
-          "fact_kind": "observability.observed_rule",
-          "stable_fact_key": "observability.observed_rule:prometheus-mimir:8864:prod:1:0b538f724e330750eaefd9b434f6d0983f48a0bdbf9fe60b890e05d9dd332b79",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.observed_rule",
           "fencing_token": 7,
-          "source_confidence": "reported",
           "payload": {
+            "active_alert_count": 0,
             "annotation_keys": [
               "summary"
             ],
+            "annotations": {
+              "summary": "parity alert"
+            },
             "collector_instance_id": "collector-prometheus-parity",
             "declared_match_state": "matched_declared",
+            "expression": "sum(rate(secret_total[5m])) \u003e 7",
+            "file": "rules/parity.yaml",
             "freshness_state": "stale",
             "generation_id": "prometheus-mimir:8864:prod:1",
+            "group_name": "parity.rules",
             "health": "ok",
             "label_keys": [
               "service"
             ],
+            "labels": {
+              "service": "parity"
+            },
             "last_evaluation_at": "2026-09-30T12:00:00Z",
             "observed_at": "2026-10-01T12:00:00Z",
             "outcome": "stale",
@@ -171,9 +181,12 @@
             },
             "provider": "prometheus",
             "provider_object_uid": "parity.rules:ParityBurn",
-            "query_redacted": true,
+            "query_fingerprint": "sha256:de1c256e480404caa2e87b3420fc2b50f3794b4cb1355cefae90facb27a06f20",
             "redaction_state": "applied",
             "redaction_version": "observability-live-prometheus-mimir-v1",
+            "referenced_metrics": [
+              "secret_total"
+            ],
             "resource_class": "rule",
             "rule_group": "parity.rules",
             "rule_name": "ParityBurn",
@@ -181,30 +194,40 @@
             "scope_id": "prometheus:parity:prod",
             "source_class": "observed",
             "source_instance_id": "prometheus-parity",
-            "source_kind": "prometheus"
+            "source_kind": "prometheus",
+            "title": "ParityBurn"
           },
-          "source_record_id": "parity.rules:ParityBurn"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "parity.rules:ParityBurn",
+          "stable_fact_key": "observability.observed_rule:prometheus-mimir:8864:prod:1:0b538f724e330750eaefd9b434f6d0983f48a0bdbf9fe60b890e05d9dd332b79"
         },
         {
-          "fact_kind": "observability.observed_rule",
-          "stable_fact_key": "observability.observed_rule:prometheus-mimir:8864:prod:1:a0ee5151d83e2fd06f516afa20ec15776970681677dbfd297f92c606ca0efdd4",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.observed_rule",
           "fencing_token": 7,
-          "source_confidence": "reported",
           "payload": {
             "annotation_keys": [
               "summary"
             ],
+            "annotations": {
+              "summary": "parity record"
+            },
             "collector_instance_id": "collector-prometheus-parity",
             "declared_match_state": "not_compared",
             "drift_candidate_reason": "manual_provider_resource",
+            "expression": "sum(secret_bytes)",
+            "file": "rules/parity.yaml",
             "freshness_state": "stale",
             "generation_id": "prometheus-mimir:8864:prod:1",
+            "group_name": "parity.rules",
             "health": "ok",
             "label_keys": [
               "service"
             ],
+            "labels": {
+              "service": "parity"
+            },
             "last_evaluation_at": "2026-01-01T00:00:00Z",
             "manually_created": true,
             "observed_at": "2026-10-01T12:00:00Z",
@@ -216,9 +239,12 @@
             },
             "provider": "prometheus",
             "provider_object_uid": "parity.rules:ParityRecord",
-            "query_redacted": true,
+            "query_fingerprint": "sha256:b466ff79b2fe48acabdab7f4e7d3cbddc6ac534f255f033fad711083e8162642",
             "redaction_state": "applied",
             "redaction_version": "observability-live-prometheus-mimir-v1",
+            "referenced_metrics": [
+              "secret_bytes"
+            ],
             "resource_class": "rule",
             "rule_group": "parity.rules",
             "rule_name": "ParityRecord",
@@ -226,17 +252,18 @@
             "scope_id": "prometheus:parity:prod",
             "source_class": "observed",
             "source_instance_id": "prometheus-parity",
-            "source_kind": "prometheus"
+            "source_kind": "prometheus",
+            "title": "ParityRecord"
           },
-          "source_record_id": "parity.rules:ParityRecord"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "parity.rules:ParityRecord",
+          "stable_fact_key": "observability.observed_rule:prometheus-mimir:8864:prod:1:a0ee5151d83e2fd06f516afa20ec15776970681677dbfd297f92c606ca0efdd4"
         },
         {
-          "fact_kind": "observability.coverage_warning",
-          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:prod:1:6f0ea58900dd61adb3447afaa1daa0080a67873e8ba0d4c297977797cd1ed576",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.coverage_warning",
           "fencing_token": 7,
-          "source_confidence": "reported",
           "payload": {
             "collector_instance_id": "collector-prometheus-parity",
             "freshness_state": "stale",
@@ -259,15 +286,15 @@
             "source_kind": "prometheus",
             "warning_kind": "stale"
           },
-          "source_record_id": "sha256:5e71f3a2c4c316d599a8c3eccac5d66f9adfbf6dea5716137a9cc0ae592aff21"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "sha256:5e71f3a2c4c316d599a8c3eccac5d66f9adfbf6dea5716137a9cc0ae592aff21",
+          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:prod:1:6f0ea58900dd61adb3447afaa1daa0080a67873e8ba0d4c297977797cd1ed576"
         },
         {
-          "fact_kind": "observability.coverage_warning",
-          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:prod:1:727c01e276ae67cd598b9d515334f14a716ef23253b1fc6da86df3b1076a4ed7",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.coverage_warning",
           "fencing_token": 7,
-          "source_confidence": "reported",
           "payload": {
             "collector_instance_id": "collector-prometheus-parity",
             "freshness_state": "stale",
@@ -290,15 +317,15 @@
             "source_kind": "prometheus",
             "warning_kind": "stale"
           },
-          "source_record_id": "sha256:07150ba241bc1a0abe87482b785231dfd4e51f03ff40bc8ec7f91c88b3a37a87"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "sha256:07150ba241bc1a0abe87482b785231dfd4e51f03ff40bc8ec7f91c88b3a37a87",
+          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:prod:1:727c01e276ae67cd598b9d515334f14a716ef23253b1fc6da86df3b1076a4ed7"
         },
         {
-          "fact_kind": "observability.coverage_warning",
-          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:prod:1:eccf808f650a51daae2bd33cbc25f7404390af750164e02a063642ba1d54e4f7",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.coverage_warning",
           "fencing_token": 7,
-          "source_confidence": "reported",
           "payload": {
             "collector_instance_id": "collector-prometheus-parity",
             "freshness_state": "stale",
@@ -321,15 +348,15 @@
             "source_kind": "prometheus",
             "warning_kind": "stale"
           },
-          "source_record_id": "parity.rules:ParityBurn"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "parity.rules:ParityBurn",
+          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:prod:1:eccf808f650a51daae2bd33cbc25f7404390af750164e02a063642ba1d54e4f7"
         },
         {
-          "fact_kind": "observability.coverage_warning",
-          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:prod:1:03439e2e5f597bcc37e1fbf8c5650cb8a018a3adec4a34a0a4957733a0113074",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.coverage_warning",
           "fencing_token": 7,
-          "source_confidence": "reported",
           "payload": {
             "collector_instance_id": "collector-prometheus-parity",
             "freshness_state": "stale",
@@ -352,38 +379,39 @@
             "source_kind": "prometheus",
             "warning_kind": "stale"
           },
-          "source_record_id": "parity.rules:ParityRecord"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "parity.rules:ParityRecord",
+          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:prod:1:03439e2e5f597bcc37e1fbf8c5650cb8a018a3adec4a34a0a4957733a0113074"
         }
-      ]
+      ],
+      "generation_id": "prometheus-mimir:8864:prod:1",
+      "metadata": {
+        "instance_id": "prometheus-parity",
+        "provider": "prometheus"
+      },
+      "observed_at": "2026-10-01T12:00:00Z",
+      "partition_key": "prometheus-parity",
+      "scope_id": "prometheus:parity:prod",
+      "scope_kind": "metric_source",
+      "source_system": "prometheus_mimir",
+      "trigger_kind": "snapshot"
     },
     {
-      "scope_id": "mimir:parity:tenant",
-      "source_system": "prometheus_mimir",
-      "scope_kind": "metric_source",
       "collector_kind": "prometheus_mimir",
-      "partition_key": "mimir-parity",
-      "metadata": {
-        "instance_id": "mimir-parity",
-        "provider": "mimir"
-      },
-      "generation_id": "prometheus-mimir:8864:mimir:1",
-      "observed_at": "2026-10-01T12:00:00Z",
-      "trigger_kind": "snapshot",
       "facts": [
         {
-          "fact_kind": "observability.source_instance",
-          "stable_fact_key": "observability.source_instance:prometheus-mimir:8864:mimir:1:3bb80e7090c187fc3972e2c7b38e17721cbff089c37f3eac4c45f98861f6643f",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.source_instance",
           "fencing_token": 9,
-          "source_confidence": "reported",
           "payload": {
+            "alert_count": 0,
             "collector_instance_id": "collector-prometheus-parity",
             "freshness_state": "current",
             "generation_id": "prometheus-mimir:8864:mimir:1",
             "observed_at": "2026-10-01T12:00:00Z",
             "outcome": "observed",
-            "pages_fetched": 1,
+            "pages_fetched": 6,
             "partial": false,
             "provenance": {
               "provider": "mimir",
@@ -396,6 +424,7 @@
             "resource_count": 0,
             "rule_count": 1,
             "scope_id": "mimir:parity:tenant",
+            "service_graph_edge_count": 0,
             "source_class": "observed",
             "source_instance_id": "mimir-parity",
             "source_kind": "mimir",
@@ -405,27 +434,37 @@
             "truncated": false,
             "warning_count": 0
           },
-          "source_record_id": "mimir-parity"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "mimir-parity",
+          "stable_fact_key": "observability.source_instance:prometheus-mimir:8864:mimir:1:3bb80e7090c187fc3972e2c7b38e17721cbff089c37f3eac4c45f98861f6643f"
         },
         {
-          "fact_kind": "observability.observed_rule",
-          "stable_fact_key": "observability.observed_rule:prometheus-mimir:8864:mimir:1:49dea8f36f204d9b2f2c88b693b6dcae6d3b3217cea7520f8eb89894dbf0f8f5",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.observed_rule",
           "fencing_token": 9,
-          "source_confidence": "reported",
           "payload": {
+            "active_alert_count": 0,
             "annotation_keys": [
               "summary"
             ],
+            "annotations": {
+              "summary": "mimir alert"
+            },
             "collector_instance_id": "collector-prometheus-parity",
             "declared_match_state": "not_compared",
+            "expression": "sum(rate(secret_total[5m])) \u003e 3",
+            "file": "rules/mimir.yaml",
             "freshness_state": "current",
             "generation_id": "prometheus-mimir:8864:mimir:1",
+            "group_name": "mimir.rules",
             "health": "ok",
             "label_keys": [
               "service"
             ],
+            "labels": {
+              "service": "mimir"
+            },
             "last_evaluation_at": "2026-09-30T12:00:00Z",
             "observed_at": "2026-10-01T12:00:00Z",
             "outcome": "observed",
@@ -436,9 +475,12 @@
             },
             "provider": "mimir",
             "provider_object_uid": "mimir.rules:MimirBurn",
-            "query_redacted": true,
+            "query_fingerprint": "sha256:249a94d1cb4860ee45067d47c2e0b672c14f96f97b3b25716e70369b1d655a13",
             "redaction_state": "applied",
             "redaction_version": "observability-live-prometheus-mimir-v1",
+            "referenced_metrics": [
+              "secret_total"
+            ],
             "resource_class": "rule",
             "rule_group": "mimir.rules",
             "rule_name": "MimirBurn",
@@ -446,40 +488,42 @@
             "scope_id": "mimir:parity:tenant",
             "source_class": "observed",
             "source_instance_id": "mimir-parity",
-            "source_kind": "mimir"
+            "source_kind": "mimir",
+            "title": "MimirBurn"
           },
-          "source_record_id": "mimir.rules:MimirBurn"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "mimir.rules:MimirBurn",
+          "stable_fact_key": "observability.observed_rule:prometheus-mimir:8864:mimir:1:49dea8f36f204d9b2f2c88b693b6dcae6d3b3217cea7520f8eb89894dbf0f8f5"
         }
-      ]
+      ],
+      "generation_id": "prometheus-mimir:8864:mimir:1",
+      "metadata": {
+        "instance_id": "mimir-parity",
+        "provider": "mimir"
+      },
+      "observed_at": "2026-10-01T12:00:00Z",
+      "partition_key": "mimir-parity",
+      "scope_id": "mimir:parity:tenant",
+      "scope_kind": "metric_source",
+      "source_system": "prometheus_mimir",
+      "trigger_kind": "snapshot"
     },
     {
-      "scope_id": "prometheus:parity:truncated",
-      "source_system": "prometheus_mimir",
-      "scope_kind": "metric_source",
       "collector_kind": "prometheus_mimir",
-      "partition_key": "prometheus-parity-trunc",
-      "metadata": {
-        "instance_id": "prometheus-parity-trunc",
-        "provider": "prometheus"
-      },
-      "generation_id": "prometheus-mimir:8864:trunc:1",
-      "observed_at": "2026-10-01T12:00:00Z",
-      "trigger_kind": "snapshot",
       "facts": [
         {
-          "fact_kind": "observability.source_instance",
-          "stable_fact_key": "observability.source_instance:prometheus-mimir:8864:trunc:1:fe2382be27c9efeabecad18c5ebf56e67cea99be0de4ba1a45e8a62cebd00407",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.source_instance",
           "fencing_token": 11,
-          "source_confidence": "reported",
           "payload": {
+            "alert_count": 0,
             "collector_instance_id": "collector-prometheus-parity",
             "freshness_state": "current",
             "generation_id": "prometheus-mimir:8864:trunc:1",
             "observed_at": "2026-10-01T12:00:00Z",
             "outcome": "observed",
-            "pages_fetched": 2,
+            "pages_fetched": 3,
             "partial": false,
             "provenance": {
               "provider": "prometheus",
@@ -492,21 +536,22 @@
             "resource_count": 1,
             "rule_count": 1,
             "scope_id": "prometheus:parity:truncated",
+            "service_graph_edge_count": 0,
             "source_class": "observed",
             "source_instance_id": "prometheus-parity-trunc",
             "source_kind": "prometheus",
             "truncated": true,
             "warning_count": 3
           },
-          "source_record_id": "prometheus-parity-trunc"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "prometheus-parity-trunc",
+          "stable_fact_key": "observability.source_instance:prometheus-mimir:8864:trunc:1:fe2382be27c9efeabecad18c5ebf56e67cea99be0de4ba1a45e8a62cebd00407"
         },
         {
-          "fact_kind": "observability.observed_target",
-          "stable_fact_key": "observability.observed_target:prometheus-mimir:8864:trunc:1:d0fb0ca4ba66ac21c4f0c90a9f1e8d6c788724f6c529f2a566b2399d99681bed",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.observed_target",
           "fencing_token": 11,
-          "source_confidence": "reported",
           "payload": {
             "collector_instance_id": "collector-prometheus-parity",
             "declared_match_state": "not_compared",
@@ -517,10 +562,14 @@
             "freshness_state": "stale",
             "generation_id": "prometheus-mimir:8864:trunc:1",
             "health": "up",
+            "job": "node",
             "label_keys": [
               "instance",
               "job"
             ],
+            "labels": {
+              "job": "node"
+            },
             "last_scrape_at": "2026-09-30T12:00:00Z",
             "observed_at": "2026-10-01T12:00:00Z",
             "outcome": "stale",
@@ -534,28 +583,34 @@
             "redaction_state": "applied",
             "redaction_version": "observability-live-prometheus-mimir-v1",
             "resource_class": "target",
+            "sanitized_scrape_url": "http://10.0.0.1:9100/metrics",
             "scope_id": "prometheus:parity:truncated",
             "scrape_pool": "nodes",
-            "scrape_url_present": false,
+            "scrape_url_fingerprint": "sha256:7d864f3f05cc9c37728cec52dbf769f4cfdb3e1040f3fd0c643543bbb6f44ba9",
+            "scrape_url_present": true,
             "scrape_url_redacted": true,
             "source_class": "observed",
             "source_instance_id": "prometheus-parity-trunc",
             "source_kind": "prometheus"
           },
-          "source_record_id": "sha256:5e71f3a2c4c316d599a8c3eccac5d66f9adfbf6dea5716137a9cc0ae592aff21"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "sha256:5e71f3a2c4c316d599a8c3eccac5d66f9adfbf6dea5716137a9cc0ae592aff21",
+          "stable_fact_key": "observability.observed_target:prometheus-mimir:8864:trunc:1:d0fb0ca4ba66ac21c4f0c90a9f1e8d6c788724f6c529f2a566b2399d99681bed"
         },
         {
-          "fact_kind": "observability.observed_rule",
-          "stable_fact_key": "observability.observed_rule:prometheus-mimir:8864:trunc:1:2d38a01dee754fedb5f126db12ca8d20ebbc9bf30ed473e4b63d602f70e80705",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.observed_rule",
           "fencing_token": 11,
-          "source_confidence": "reported",
           "payload": {
+            "active_alert_count": 0,
             "collector_instance_id": "collector-prometheus-parity",
             "declared_match_state": "not_compared",
+            "expression": "up == 0",
+            "file": "rules/trunc.yaml",
             "freshness_state": "stale",
             "generation_id": "prometheus-mimir:8864:trunc:1",
+            "group_name": "trunc.rules",
             "health": "ok",
             "last_evaluation_at": "2026-09-30T12:00:00Z",
             "observed_at": "2026-10-01T12:00:00Z",
@@ -567,9 +622,12 @@
             },
             "provider": "prometheus",
             "provider_object_uid": "trunc.rules:TruncBurn",
-            "query_redacted": true,
+            "query_fingerprint": "sha256:57efeed3b1c916bafc77fd7e50d5a1011d90c37183e363d98ebc64f78aeebe55",
             "redaction_state": "applied",
             "redaction_version": "observability-live-prometheus-mimir-v1",
+            "referenced_metrics": [
+              "up"
+            ],
             "resource_class": "rule",
             "rule_group": "trunc.rules",
             "rule_name": "TruncBurn",
@@ -577,17 +635,18 @@
             "scope_id": "prometheus:parity:truncated",
             "source_class": "observed",
             "source_instance_id": "prometheus-parity-trunc",
-            "source_kind": "prometheus"
+            "source_kind": "prometheus",
+            "title": "TruncBurn"
           },
-          "source_record_id": "trunc.rules:TruncBurn"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "trunc.rules:TruncBurn",
+          "stable_fact_key": "observability.observed_rule:prometheus-mimir:8864:trunc:1:2d38a01dee754fedb5f126db12ca8d20ebbc9bf30ed473e4b63d602f70e80705"
         },
         {
-          "fact_kind": "observability.coverage_warning",
-          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:trunc:1:143d09d686309ec393bc820573df992288abc2c73d7cf774efe295812c4b0dc9",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.coverage_warning",
           "fencing_token": 11,
-          "source_confidence": "reported",
           "payload": {
             "collector_instance_id": "collector-prometheus-parity",
             "freshness_state": "stale",
@@ -610,15 +669,15 @@
             "source_kind": "prometheus",
             "warning_kind": "stale"
           },
-          "source_record_id": "sha256:5e71f3a2c4c316d599a8c3eccac5d66f9adfbf6dea5716137a9cc0ae592aff21"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "sha256:5e71f3a2c4c316d599a8c3eccac5d66f9adfbf6dea5716137a9cc0ae592aff21",
+          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:trunc:1:143d09d686309ec393bc820573df992288abc2c73d7cf774efe295812c4b0dc9"
         },
         {
-          "fact_kind": "observability.coverage_warning",
-          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:trunc:1:287a97eafc88b45a2e6aee5b7acf3a0e01a71f0e2a72725cfcec72a6a2294a01",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.coverage_warning",
           "fencing_token": 11,
-          "source_confidence": "reported",
           "payload": {
             "collector_instance_id": "collector-prometheus-parity",
             "freshness_state": "unknown",
@@ -640,15 +699,15 @@
             "source_kind": "prometheus",
             "warning_kind": "truncated"
           },
-          "source_record_id": "truncated"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "truncated",
+          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:trunc:1:287a97eafc88b45a2e6aee5b7acf3a0e01a71f0e2a72725cfcec72a6a2294a01"
         },
         {
-          "fact_kind": "observability.coverage_warning",
-          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:trunc:1:4a93d3c2bf983bcb1aad5178d35372d0585c6f9a49791c8f44de972733a1c1ea",
-          "schema_version": "1.0.0",
           "collector_kind": "prometheus_mimir",
+          "fact_kind": "observability.coverage_warning",
           "fencing_token": 11,
-          "source_confidence": "reported",
           "payload": {
             "collector_instance_id": "collector-prometheus-parity",
             "freshness_state": "stale",
@@ -671,9 +730,23 @@
             "source_kind": "prometheus",
             "warning_kind": "stale"
           },
-          "source_record_id": "trunc.rules:TruncBurn"
+          "schema_version": "1.0.0",
+          "source_confidence": "reported",
+          "source_record_id": "trunc.rules:TruncBurn",
+          "stable_fact_key": "observability.coverage_warning:prometheus-mimir:8864:trunc:1:4a93d3c2bf983bcb1aad5178d35372d0585c6f9a49791c8f44de972733a1c1ea"
         }
-      ]
+      ],
+      "generation_id": "prometheus-mimir:8864:trunc:1",
+      "metadata": {
+        "instance_id": "prometheus-parity-trunc",
+        "provider": "prometheus"
+      },
+      "observed_at": "2026-10-01T12:00:00Z",
+      "partition_key": "prometheus-parity-trunc",
+      "scope_id": "prometheus:parity:truncated",
+      "scope_kind": "metric_source",
+      "source_system": "prometheus_mimir",
+      "trigger_kind": "snapshot"
     }
   ]
 }

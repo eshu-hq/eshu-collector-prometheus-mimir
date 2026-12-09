@@ -81,6 +81,9 @@ func TestFreshnessHintStableAcrossOrderTimestampsAndGenerations(t *testing.T) {
 		mux.HandleFunc("/api/v1/rules", func(w http.ResponseWriter, _ *http.Request) {
 			writeParityJSON(t, w, freshnessTestRules(reversed.Load()))
 		})
+		mux.HandleFunc("/api/v1/alerts", func(w http.ResponseWriter, _ *http.Request) {
+			writeParityJSON(t, w, map[string]any{"status": "success", "data": map[string]any{"alerts": []any{}}})
+		})
 		server := httptest.NewServer(mux)
 		defer server.Close()
 
@@ -134,6 +137,16 @@ func TestFreshnessHintStableAcrossOrderTimestampsAndGenerations(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("/api/v1/rules", func(w http.ResponseWriter, _ *http.Request) {
 			writeParityJSON(t, w, freshnessTestRules(reversed.Load()))
+		})
+		mux.HandleFunc("/api/v1/alerts", func(w http.ResponseWriter, _ *http.Request) {
+			writeParityJSON(t, w, map[string]any{"status": "success", "data": map[string]any{"alerts": []any{}}})
+		})
+		mux.HandleFunc("/api/v1/label/", func(w http.ResponseWriter, _ *http.Request) {
+			vals := []string{"api", "gateway"}
+			if reversed.Load() {
+				vals = []string{"gateway", "api"}
+			}
+			writeParityJSON(t, w, map[string]any{"status": "success", "data": vals})
 		})
 		server := httptest.NewServer(mux)
 		defer server.Close()
@@ -262,6 +275,9 @@ func TestFreshnessHintChangesWhenObservedMetadataChanges(t *testing.T) {
 		mux.HandleFunc("/api/v1/rules", func(w http.ResponseWriter, _ *http.Request) {
 			writeParityJSON(t, w, currentRules)
 		})
+		mux.HandleFunc("/api/v1/alerts", func(w http.ResponseWriter, _ *http.Request) {
+			writeParityJSON(t, w, map[string]any{"status": "success", "data": map[string]any{"alerts": []any{}}})
+		})
 		server := httptest.NewServer(mux)
 		defer server.Close()
 
@@ -348,6 +364,12 @@ func TestFreshnessHintChangesWhenObservedMetadataChanges(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("/api/v1/rules", func(w http.ResponseWriter, _ *http.Request) {
 			writeParityJSON(t, w, currentRules)
+		})
+		mux.HandleFunc("/api/v1/alerts", func(w http.ResponseWriter, _ *http.Request) {
+			writeParityJSON(t, w, map[string]any{"status": "success", "data": map[string]any{"alerts": []any{}}})
+		})
+		mux.HandleFunc("/api/v1/label/", func(w http.ResponseWriter, _ *http.Request) {
+			writeParityJSON(t, w, map[string]any{"status": "success", "data": []string{}})
 		})
 		server := httptest.NewServer(mux)
 		defer server.Close()

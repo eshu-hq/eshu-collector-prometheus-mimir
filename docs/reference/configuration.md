@@ -17,11 +17,14 @@ A word on identity before you fill anything in. Scope and instance IDs are baked
 | `targets[].token_env` | Optional. Names the environment variable holding the Bearer token. Leave it out for credential-free targets, and never inline a token in the file. |
 | `targets[].tenant_id` | Optional literal tenant ID. |
 | `targets[].tenant_id_env` | Optional. Names the environment variable holding the tenant ID, and wins over `tenant_id`. |
-| `targets[].resource_limit` | Bound on records read per target. The example uses `100`, and `0` selects the code default. |
+| `targets[].resource_limit` | Bound on records read per resource class (up to `10000`). The example uses `100`, and `0` selects the code default. |
 | `targets[].stale_after` | Freshness window. The Prometheus example uses `1h`. |
 | `targets[].enabled` | Disabled targets drop out before any client is built. Their claims then fail like an unconfigured scope, so don't be surprised by that error after disabling one. |
 | `targets[].declared_ids` | Declared rule IDs used as comparison hints. The example lists one, `parity.rules:ParityBurn`. |
 | `targets[].observed_only_hint` | Companion hint for declared-vs-observed comparison, which core owns. |
+| `targets[].discovery_labels` | Optional allowlisted structural labels for Mimir `/api/v1/label/{name}/values` discovery (defaults to `job`, `namespace`, `service`, `cluster`; permitted: `job`, `namespace`, `service`, `cluster`, `app`, `env`, `component`, `team`). |
+| `targets[].collect_service_graph` | Optional boolean (`false` by default). When `true`, queries `traces_service_graph_request_total` via `/api/v1/query` into `observability.service_graph_edge` and degrades cleanly with a coverage warning if absent or unsupported. |
+| `targets[].service_graph_window` | Optional rate window for service-graph queries (Go duration, defaults to `5m`). |
 
 Here's a trap worth flagging in friendly terms: there's no `limits` stanza and no `max_result_bytes` key in this collector's config. Sibling collectors have them, which makes copy-paste tempting, but unknown keys get rejected here. The host's `process.stdout_limit_bytes` (64 MiB in the example) is the size guard you actually control.
 
@@ -33,6 +36,6 @@ Give the credential only the read access the two GET endpoints need. This repo d
 
 ## Grants
 
-All four kinds are core-owned, so the host needs a live producer grant (core's permission to emit a kind it owns) per kind before it accepts these facts. [grant.example.json](../../grant.example.json) lists the four: scope `prometheus_mimir`, version `0.1.3`, schema `1.0.0`. A test, `manifest_grant_test.go`, keeps the manifest and that example locked together so they can't drift apart quietly.
+All six kinds are core-owned, so the host needs a live producer grant (core's permission to emit a kind it owns) per kind before it accepts these facts. [grant.example.json](../../grant.example.json) lists all six: scope `prometheus_mimir`, version `0.1.3`, schema `1.0.0`. A test, `manifest_grant_test.go`, keeps the manifest and that example locked together so they can't drift apart quietly.
 
 Inside the collector, the handler carries a fail-closed grant stub (see `grant.go`). With an authorizer attached, a missing grant fails the claim terminal as grant-denied with no facts. The real enforcement lives with the host, which checks the live grant registry at install, at activation, and again at emission. Think of the stub as a seatbelt, not the brakes.

@@ -8,26 +8,32 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 )
 
+const defaultServiceGraphWindow = 5 * time.Minute
+
 // activationTargetJSON is the operator shape for one metric target. Secrets
 // travel by env reference, never inline.
 type activationTargetJSON struct {
-	Provider         string   `json:"provider"`
-	ScopeID          string   `json:"scope_id"`
-	InstanceID       string   `json:"instance_id"`
-	BaseURL          string   `json:"base_url"`
-	PathPrefix       string   `json:"path_prefix"`
-	TokenEnv         string   `json:"token_env"`
-	TenantID         string   `json:"tenant_id"`
-	TenantIDEnv      string   `json:"tenant_id_env"`
-	ResourceLimit    int      `json:"resource_limit"`
-	StaleAfter       string   `json:"stale_after"`
-	Enabled          *bool    `json:"enabled"`
-	DeclaredIDs      []string `json:"declared_ids"`
-	ObservedOnlyHint bool     `json:"observed_only_hint"`
+	Provider            string   `json:"provider"`
+	ScopeID             string   `json:"scope_id"`
+	InstanceID          string   `json:"instance_id"`
+	BaseURL             string   `json:"base_url"`
+	PathPrefix          string   `json:"path_prefix"`
+	TokenEnv            string   `json:"token_env"`
+	TenantID            string   `json:"tenant_id"`
+	TenantIDEnv         string   `json:"tenant_id_env"`
+	ResourceLimit       int      `json:"resource_limit"`
+	StaleAfter          string   `json:"stale_after"`
+	Enabled             *bool    `json:"enabled"`
+	DeclaredIDs         []string `json:"declared_ids"`
+	ObservedOnlyHint    bool     `json:"observed_only_hint"`
+	DiscoveryLabels     []string `json:"discovery_labels"`
+	CollectServiceGraph bool     `json:"collect_service_graph"`
+	ServiceGraphWindow  string   `json:"service_graph_window"`
 }
 
 // Settings is the validated per-claim configuration.
@@ -109,23 +115,30 @@ func mapActivationTarget(item activationTargetJSON, getenv func(string) string) 
 	if err != nil {
 		return TargetConfig{}, err
 	}
+	sgWindow, err := parseOptionalDuration(item.ServiceGraphWindow, "service_graph_window")
+	if err != nil {
+		return TargetConfig{}, err
+	}
 	enabled := true
 	if item.Enabled != nil {
 		enabled = *item.Enabled
 	}
 	target := TargetConfig{
-		Provider:         strings.TrimSpace(item.Provider),
-		ScopeID:          strings.TrimSpace(item.ScopeID),
-		InstanceID:       strings.TrimSpace(item.InstanceID),
-		BaseURL:          strings.TrimRight(strings.TrimSpace(item.BaseURL), "/"),
-		PathPrefix:       strings.TrimSpace(item.PathPrefix),
-		Token:            token,
-		TenantID:         tenantID,
-		ResourceLimit:    item.ResourceLimit,
-		StaleAfter:       staleAfter,
-		Enabled:          enabled,
-		DeclaredIDs:      stringSet(item.DeclaredIDs),
-		ObservedOnlyHint: item.ObservedOnlyHint,
+		Provider:            strings.TrimSpace(item.Provider),
+		ScopeID:             strings.TrimSpace(item.ScopeID),
+		InstanceID:          strings.TrimSpace(item.InstanceID),
+		BaseURL:             strings.TrimRight(strings.TrimSpace(item.BaseURL), "/"),
+		PathPrefix:          strings.TrimSpace(item.PathPrefix),
+		Token:               token,
+		TenantID:            tenantID,
+		ResourceLimit:       item.ResourceLimit,
+		StaleAfter:          staleAfter,
+		Enabled:             enabled,
+		DeclaredIDs:         stringSet(item.DeclaredIDs),
+		ObservedOnlyHint:    item.ObservedOnlyHint,
+		DiscoveryLabels:     item.DiscoveryLabels,
+		CollectServiceGraph: item.CollectServiceGraph,
+		ServiceGraphWindow:  sgWindow,
 	}
 	return validateTarget(target)
 }
@@ -159,7 +172,53 @@ func validateTarget(target TargetConfig) (TargetConfig, error) {
 	if target.ResourceLimit == 0 {
 		target.ResourceLimit = defaultResourceLimit
 	}
+	if target.ServiceGraphWindow < 0 {
+		return TargetConfig{}, fmt.Errorf("service_graph_window must be non-negative")
+	}
+	discoveryLabels, err := validateDiscoveryLabels(target.DiscoveryLabels)
+	if err != nil {
+		return TargetConfig{}, err
+	}
+	target.DiscoveryLabels = discoveryLabels
 	return target, nil
+}
+
+func validateDiscoveryLabels(raw []string) ([]string, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	seen := make(map[string]struct{}, len(raw))
+	out := make([]string, 0, len(raw))
+	for _, entry := range raw {
+		name := strings.TrimSpace(entry)
+		if name == "" {
+			continue
+		}
+		if !isAllowedDiscoveryLabel(name) {
+			return nil, fmt.Errorf("discovery_labels contains unsupported label %q", name)
+		}
+		if _, dup := seen[name]; dup {
+			continue
+		}
+		seen[name] = struct{}{}
+		out = append(out, name)
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+func (t TargetConfig) effectiveDiscoveryLabels() []string {
+	if len(t.DiscoveryLabels) > 0 {
+		return t.DiscoveryLabels
+	}
+	return []string{"cluster", "job", "namespace", "service"}
+}
+
+func (t TargetConfig) effectiveServiceGraphWindow() time.Duration {
+	if t.ServiceGraphWindow > 0 {
+		return t.ServiceGraphWindow
+	}
+	return defaultServiceGraphWindow
 }
 
 func optionalEnvValue(envName string, getenv func(string) string, field string) (string, error) {
