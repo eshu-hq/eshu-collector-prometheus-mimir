@@ -37,9 +37,9 @@ The collector sends exactly two credential headers, and only when the correspond
 | Config key | Header sent | Notes |
 | --- | --- | --- |
 | `token_env` | `Authorization: Bearer <value of the named environment variable>` | Env-reference only; there is no inline-token or basic-auth option. Omit for credential-free targets. |
-| `tenant_id` / `tenant_id_env` | `X-Scope-OrgID: <tenant value>` | `tenant_id_env` wins over the literal `tenant_id` when set. Used by multi-tenant Mimir and Grafana Cloud. |
+| `tenant_id` / `tenant_id_env` | `X-Scope-OrgID: <tenant value>` | `tenant_id_env` wins over the literal `tenant_id` when set. Used by multi-tenant Mimir or gateways expecting that header. |
 
-Give the credential only the read access the collector's read-only GET endpoints need — up to 4 endpoint patterns per claim (`GET /api/v1/targets?state=active` on Prometheus, or `GET /api/v1/label/{name}/values` per discovery label on Mimir, plus `GET /api/v1/rules`, `GET /api/v1/alerts`, and optionally `GET /api/v1/query` when `collect_service_graph` is enabled). For Grafana Cloud, issue a token scoped to `metrics:read` and set `tenant_id_env` to the environment variable holding your tenant (stack) ID. Plenty of in-cluster targets need no token at all, and that's fine. Just omit `token_env`.
+Give the credential only the read access the collector's read-only GET endpoints need — up to 4 endpoint patterns per claim (`GET /api/v1/targets?state=active` on Prometheus, or `GET /api/v1/label/{name}/values` per discovery label on Mimir, plus `GET /api/v1/rules`, `GET /api/v1/alerts`, and optionally `GET /api/v1/query` when `collect_service_graph` is enabled). Direct Grafana Cloud Hosted Prometheus/Mimir endpoints expect HTTP Basic Auth (`<instance_id>:<token>`), not bare `Authorization: Bearer` plus `X-Scope-OrgID`, so reach them through an auth-terminating gateway/proxy that accepts Bearer auth and translates/injects Basic Auth upstream; the upstream credential needs the `metrics:read` access-policy scope. Plenty of in-cluster targets need no token at all, and that's fine. Just omit `token_env`.
 
 ## Grants
 

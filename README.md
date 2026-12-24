@@ -32,15 +32,16 @@ One request in, one result out on stdout, plus a `seed` subcommand that stages t
 The collector only sends the headers its config names, over read-only GET requests:
 
 - `token_env` names an environment variable whose value is sent as `Authorization: Bearer <token>`. Omit it for credential-free targets. There is no inline-token or basic-auth option.
-- `tenant_id` (or `tenant_id_env`, which wins when set) is sent as `X-Scope-OrgID: <tenant_id>`, for multi-tenant Mimir and Grafana Cloud deployments.
+- `tenant_id` (or `tenant_id_env`, which wins when set) is sent as `X-Scope-OrgID: <tenant_id>`, for multi-tenant Mimir or gateways expecting that header.
 
-Give the token the minimum read-only access these endpoints need: `GET /api/v1/targets?state=active` (Prometheus), `GET /api/v1/label/{name}/values` (Mimir), `GET /api/v1/rules`, `GET /api/v1/alerts`, and `GET /api/v1/query` only when `collect_service_graph: true`. For Grafana Cloud, issue a token scoped to `metrics:read`. Full details are in [docs/reference/configuration.md](docs/reference/configuration.md).
+Give the token the minimum read-only access these endpoints need: `GET /api/v1/targets?state=active` (Prometheus), `GET /api/v1/label/{name}/values` (Mimir), `GET /api/v1/rules`, `GET /api/v1/alerts`, and `GET /api/v1/query` only when `collect_service_graph: true`. Direct Grafana Cloud Hosted Prometheus/Mimir endpoints expect HTTP Basic Auth (`<instance_id>:<token>`), not bare `Authorization: Bearer` plus `X-Scope-OrgID`, so reach them through an auth-terminating gateway/proxy that accepts the bearer token and translates/injects Basic Auth upstream; the upstream token needs the `metrics:read` access-policy scope. Full details are in [docs/reference/configuration.md](docs/reference/configuration.md).
 
 ## Reading map
 
 | Your goal | Go to |
 | --- | --- |
 | see how targets and rules become facts | [docs/architecture/README.md](docs/architecture/README.md) |
+| look up the emitted fact kinds | [docs/reference/facts.md](docs/reference/facts.md) |
 | configure Prometheus and Mimir targets | [docs/reference/configuration.md](docs/reference/configuration.md) |
 | ship it, watch it, fix it | [docs/guides/operations.md](docs/guides/operations.md) |
 

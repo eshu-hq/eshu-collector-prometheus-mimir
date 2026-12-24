@@ -17,9 +17,9 @@ go run ./cmd/collector --sdk-stdio < request.example.json
 Provider credentials are environment references in the activation config, resolved at claim time and never logged, persisted, or emitted in facts:
 
 - `token_env` sends `Authorization: Bearer <token>` on every provider request. Omit it for credential-free targets; there is no inline-token or basic-auth option.
-- `tenant_id` / `tenant_id_env` sends `X-Scope-OrgID: <tenant>` on every provider request (`tenant_id_env` wins when set), for multi-tenant Mimir and Grafana Cloud.
+- `tenant_id` / `tenant_id_env` sends `X-Scope-OrgID: <tenant>` on every provider request (`tenant_id_env` wins when set), for multi-tenant Mimir or gateways expecting that header.
 
-Scope the token to read-only access to the endpoints this collector calls: `GET /api/v1/targets?state=active` (Prometheus), `GET /api/v1/label/{name}/values` (Mimir), `GET /api/v1/rules`, `GET /api/v1/alerts`, and `GET /api/v1/query` only when `collect_service_graph: true`. For Grafana Cloud, a token with the `metrics:read` scope covers these reads. A `401`/`403` from the provider surfaces as a partial result with a permission-hidden coverage warning; a token or tenant variable named in config that resolves to nothing fails the claim closed before any network call.
+Scope the token to read-only access to the endpoints this collector calls: `GET /api/v1/targets?state=active` (Prometheus), `GET /api/v1/label/{name}/values` (Mimir), `GET /api/v1/rules`, `GET /api/v1/alerts`, and `GET /api/v1/query` only when `collect_service_graph: true`. Direct Grafana Cloud Hosted Prometheus/Mimir endpoints expect HTTP Basic Auth (`<instance_id>:<token>`), not bare `Authorization: Bearer` plus `X-Scope-OrgID`, so reach them through an auth-terminating gateway/proxy that accepts Bearer auth and translates/injects Basic Auth upstream; the upstream credential needs the `metrics:read` access-policy scope. A `401`/`403` from the provider surfaces as a partial result with a permission-hidden coverage warning; a token or tenant variable named in config that resolves to nothing fails the claim closed before any network call.
 
 ## The image, and its seed subcommand
 

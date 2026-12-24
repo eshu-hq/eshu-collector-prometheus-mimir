@@ -19,8 +19,8 @@ const (
 	SourceSystem = "prometheus_mimir"
 	// MetricsPrefix is the component-owned metric prefix the manifest declares.
 	// Span and counter names below preserve the in-tree
-	// eshu_dp_prometheus_mimir_* vocabulary verbatim; see telemetry.go and the
-	// README section "Operator signals".
+	// eshu_dp_prometheus_mimir_* vocabulary verbatim; see telemetry.go and
+	// docs/guides/operations.md.
 	MetricsPrefix = "eshu_dp_prometheus_mimir_"
 	// SchemaVersion is the schema version of every emitted observability fact.
 	SchemaVersion = "1.0.0"
