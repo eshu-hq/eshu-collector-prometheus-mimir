@@ -3,9 +3,9 @@
 
 package collector
 
-// Telemetry vocabulary preserved verbatim from the in-tree producer (see
-// SHIM_MAP.md section 4). The host owns emission; these constants keep the
-// external producer, dashboards, and the cutover gate on one vocabulary.
+// Telemetry vocabulary preserved verbatim from the in-tree producer. The
+// host owns emission; these constants keep the external producer,
+// dashboards, and the cutover gate on one vocabulary.
 const (
 	// SpanObserve wraps one claimed Prometheus/Mimir observation.
 	SpanObserve = "prometheus_mimir.observe"

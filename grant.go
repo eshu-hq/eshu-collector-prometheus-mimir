@@ -11,9 +11,9 @@ import (
 // GrantAuthorizer decides whether an emission is authorized for one fact
 // kind, schema version, and scope. The host owns the live grant registry;
 // this interface is the seam the extracted producer checks before emitting.
-// See PRODUCER_GRANT_DRAFT semantics in eshu-hq/eshu#8864: admit only when
-// producer identity, version, kind, schema version, and scope all match a
-// live, unexpired, unrevoked stored grant; anything else fails closed.
+// Admit only when producer identity, version, kind, schema version, and
+// scope all match a live, unexpired, unrevoked stored grant; anything else
+// fails closed.
 type GrantAuthorizer interface {
 	// Authorize reports whether the producer may emit one fact kind at one
 	// schema version under one scope. A nil error authorizes; any error
