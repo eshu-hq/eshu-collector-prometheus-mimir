@@ -16,6 +16,8 @@ import (
 	"os"
 	"time"
 
+	sdkseed "github.com/eshu-hq/eshu-sdk/collector/seed"
+
 	collector "github.com/eshu-hq/eshu-collector-prometheus-mimir"
 )
 
@@ -35,9 +37,21 @@ func run(
 	getenv func(string) string,
 ) error {
 	if len(args) > 0 && args[0] == "seed" {
-		return runSeed(args[1:], stdout, stderr)
+		return runSeed(args[1:], stdout, getenv)
 	}
 	return runClaim(ctx, args, stdin, stdout, stderr, getenv, time.Now)
+}
+
+// runSeed implements the `seed` subcommand used by the component-extension
+// host init container: it stages this binary and the embedded component
+// manifest into the --dest directory through the shared SDK seed command,
+// stamping --image-ref (or COLLECTOR_IMAGE_REF) into the manifest.
+func runSeed(args []string, stdout io.Writer, getenv func(string) string) error {
+	self, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("seed: locate binary: %w", err)
+	}
+	return sdkseed.Run(args, stdout, getenv, self, collector.ManifestYAML)
 }
 
 func runClaim(
