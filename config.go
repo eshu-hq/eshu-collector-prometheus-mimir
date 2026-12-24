@@ -63,7 +63,7 @@ func ParseSettings(raw map[string]any, claimScopeID string, getenv func(string) 
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&decoded); err != nil {
-		return Settings{}, configErrorf("decode prometheus/mimir collector config: %s", decodeReason(err))
+		return Settings{}, ConfigError{msg: "decode prometheus/mimir collector config: " + decodeReason(err), err: err}
 	}
 	if len(decoded.Targets) == 0 {
 		return Settings{}, configErrorf("prometheus/mimir collector requires at least one target")
@@ -73,7 +73,7 @@ func ParseSettings(raw map[string]any, claimScopeID string, getenv func(string) 
 	for i, item := range decoded.Targets {
 		mapped, err := mapActivationTarget(item, getenv)
 		if err != nil {
-			return Settings{}, configErrorf("targets[%d]: %s", i, err.Error())
+			return Settings{}, configErrorf("targets[%d]: %w", i, err)
 		}
 		// Mirror in-tree NewClaimedSource: disabled targets are dropped
 		// before client construction, so a disabled scope is never
@@ -264,7 +264,7 @@ func parseOptionalDuration(raw string, field string) (time.Duration, error) {
 	}
 	value, err := time.ParseDuration(trimmed)
 	if err != nil {
-		return 0, fmt.Errorf("%s: %s", field, err.Error())
+		return 0, fmt.Errorf("%s: %w", field, err)
 	}
 	return value, nil
 }
@@ -284,7 +284,11 @@ func stringSet(values []string) map[string]struct{} {
 type ConfigError struct {
 	msg   string
 	class string
+	err   error
 }
+
+// Unwrap returns the underlying cause, when the rejection has one.
+func (e ConfigError) Unwrap() error { return e.err }
 
 // Error returns the bounded configuration failure text.
 func (e ConfigError) Error() string { return e.msg }
@@ -297,9 +301,33 @@ func (e ConfigError) FailureClass() string {
 	return FailureInvalidConfig
 }
 
+// configErrorf builds a ConfigError from a format that may use one %w; the
+// wrapped cause stays on the chain for errors.Is and errors.As.
 func configErrorf(format string, args ...any) error {
-	return ConfigError{msg: fmt.Sprintf(format, args...)}
+	wrapped := fmt.Errorf(format, args...)
+	return ConfigError{msg: wrapped.Error(), err: errors.Unwrap(wrapped)}
 }
+
+// decodeFailure reports a JSON decode failure by its redacted reason while
+// keeping the decoder error on the chain, so errors.As still reaches
+// *json.SyntaxError or *json.UnmarshalTypeError without the message quoting
+// input.
+func decodeFailure(prefix string, err error) error {
+	return redactedError{msg: prefix + ": " + decodeReason(err), err: err}
+}
+
+// redactedError carries a message that never quotes untrusted input and keeps
+// the underlying cause for errors.Is and errors.As.
+type redactedError struct {
+	msg string
+	err error
+}
+
+// Error returns the redacted message.
+func (e redactedError) Error() string { return e.msg }
+
+// Unwrap returns the underlying cause.
+func (e redactedError) Unwrap() error { return e.err }
 
 func decodeReason(err error) string {
 	var typeErr *json.UnmarshalTypeError

@@ -7,20 +7,62 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	sdkseed "github.com/eshu-hq/eshu-sdk/collector/seed"
 
 	collector "github.com/eshu-hq/eshu-collector-prometheus-mimir"
 )
+
+func TestRunSeedStampsImageRef(t *testing.T) {
+	dest := t.TempDir()
+	ref := "ghcr.io/example/coll@sha256:" + strings.Repeat("a", 64)
+	var stdout, stderr bytes.Buffer
+	if err := run(context.Background(),
+		[]string{"seed", "--dest", dest, "--image-ref", ref},
+		nil, &stdout, &stderr, noEnv); err != nil {
+		t.Fatalf("seed failed: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(dest, "manifest.yaml"))
+	if err != nil {
+		t.Fatalf("read manifest: %v", err)
+	}
+	if !strings.Contains(string(got), "image: "+ref) {
+		t.Fatal("seeded manifest does not carry the stamped image reference")
+	}
+}
+
+func TestRunSeedErrorsKeepSDKCauses(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		want error
+	}{
+		{"missing dest", []string{"seed"}, sdkseed.ErrUsage},
+		{"unknown flag", []string{"seed", "--bogus"}, sdkseed.ErrUsage},
+		{"extra argument", []string{"seed", "--dest", "x", "stowaway"}, sdkseed.ErrUsage},
+		{"bad image ref", []string{"seed", "--dest", "x", "--image-ref", "latest"}, sdkseed.ErrInvalidImageRef},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			err := run(context.Background(), tc.args, nil, &stdout, &stderr, noEnv)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("run() error = %v, want errors.Is %v", err, tc.want)
+			}
+		})
+	}
+}
 
 func TestRunSeedWritesCollectorAndManifest(t *testing.T) {
 	dest := t.TempDir()
 	var stdout, stderr bytes.Buffer
 	if err := run(context.Background(),
-		[]string{"seed", "--dest", dest, "--image-ref", "ghcr.io/example/coll@sha256:0"},
-		nil, &stdout, &stderr, os.Getenv); err != nil {
+		[]string{"seed", "--dest", dest},
+		nil, &stdout, &stderr, noEnv); err != nil {
 		t.Fatalf("seed failed: %v", err)
 	}
 	bin := filepath.Join(dest, "collector")
@@ -60,7 +102,7 @@ func TestRunSeedWritesCollectorAndManifest(t *testing.T) {
 func TestRunSeedRequiresDest(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if err := run(context.Background(), []string{"seed"},
-		nil, &stdout, &stderr, os.Getenv); err == nil {
+		nil, &stdout, &stderr, noEnv); err == nil {
 		t.Fatal("seed without --dest must fail")
 	}
 }
@@ -68,7 +110,7 @@ func TestRunSeedRequiresDest(t *testing.T) {
 func TestRunSeedRejectsExtraArgument(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if err := run(context.Background(), []string{"seed", "--dest", t.TempDir(), "stowaway"},
-		nil, &stdout, &stderr, os.Getenv); err == nil {
+		nil, &stdout, &stderr, noEnv); err == nil {
 		t.Fatal("seed with an extra positional argument must fail")
 	}
 }
@@ -77,8 +119,8 @@ func TestRunSeedReseedEnforcesModes(t *testing.T) {
 	dest := t.TempDir()
 	var stdout, stderr bytes.Buffer
 	if err := run(context.Background(),
-		[]string{"seed", "--dest", dest, "--image-ref", "ghcr.io/example/coll@sha256:0"},
-		nil, &stdout, &stderr, os.Getenv); err != nil {
+		[]string{"seed", "--dest", dest, "--image-ref", "ghcr.io/example/coll@sha256:" + strings.Repeat("0", 64)},
+		nil, &stdout, &stderr, noEnv); err != nil {
 		t.Fatalf("seed failed: %v", err)
 	}
 	// Corrupt the modes, then re-seed: the enforced 0755/0644 must come back.
@@ -93,7 +135,7 @@ func TestRunSeedReseedEnforcesModes(t *testing.T) {
 	stdout.Reset()
 	if err := run(context.Background(),
 		[]string{"seed", "--dest", dest},
-		nil, &stdout, &stderr, os.Getenv); err != nil {
+		nil, &stdout, &stderr, noEnv); err != nil {
 		t.Fatalf("re-seed failed: %v", err)
 	}
 	if info, err := os.Stat(bin); err != nil || info.Mode().Perm() != 0o755 {
@@ -102,52 +144,15 @@ func TestRunSeedReseedEnforcesModes(t *testing.T) {
 	if info, err := os.Stat(man); err != nil || info.Mode().Perm() != 0o644 {
 		t.Fatalf("re-seed left manifest mode %v, want 0644", info.Mode())
 	}
-	if got := stdout.String(); got != "seeded "+dest+"\n" {
-		t.Fatalf("re-seed summary without --image-ref = %q, want no 'from' suffix", got)
-	}
-}
-
-func TestStageFromChmodFailure(t *testing.T) {
-	dest := t.TempDir()
-	old := osChmod
-	osChmod = func(string, os.FileMode) error { return errors.New("chmod boom") }
-	defer func() { osChmod = old }()
-	if err := stageFrom(os.Args[0], dest, "ref", io.Discard); err == nil {
-		t.Fatal("stageFrom with failing chmod must fail")
-	}
-}
-
-func TestStageFromManifestChmodFailure(t *testing.T) {
-	dest := t.TempDir()
-	old := osChmod
-	calls := 0
-	osChmod = func(path string, mode os.FileMode) error {
-		calls++
-		if calls == 2 {
-			return errors.New("chmod boom")
-		}
-		return old(path, mode)
-	}
-	defer func() { osChmod = old }()
-	if err := stageFrom(os.Args[0], dest, "ref", io.Discard); err == nil {
-		t.Fatal("stageFrom with failing manifest chmod must fail")
-	}
-}
-
-func TestStageFromReportFailure(t *testing.T) {
-	dest := t.TempDir()
-	if err := stageFrom(os.Args[0], dest, "ref", failingWriter{}); err == nil {
-		t.Fatal("stageFrom with failing stdout must fail")
-	}
-	if err := stageFrom(os.Args[0], dest, "", failingWriter{}); err == nil {
-		t.Fatal("stageFrom without image-ref and failing stdout must fail")
+	if got := stdout.String(); !strings.Contains(got, "changed=true") {
+		t.Fatalf("re-seed report = %q, want the corrected files reported changed", got)
 	}
 }
 
 func TestRunSeedRejectsBadFlag(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if err := run(context.Background(), []string{"seed", "--bogus"},
-		nil, &stdout, &stderr, os.Getenv); err == nil {
+		nil, &stdout, &stderr, noEnv); err == nil {
 		t.Fatal("seed with an unknown flag must fail")
 	}
 }
@@ -161,7 +166,7 @@ func TestRunSeedFailsWhenDestIsReadOnly(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if err := run(context.Background(),
 		[]string{"seed", "--dest", dest},
-		nil, &stdout, &stderr, os.Getenv); err == nil {
+		nil, &stdout, &stderr, noEnv); err == nil {
 		t.Fatal("seed into a read-only dest must fail")
 	}
 }
@@ -176,30 +181,8 @@ func TestRunSeedFailsWhenManifestPathIsADirectory(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if err := run(context.Background(),
 		[]string{"seed", "--dest", dest},
-		nil, &stdout, &stderr, os.Getenv); err == nil {
+		nil, &stdout, &stderr, noEnv); err == nil {
 		t.Fatal("seed with a directory at the manifest path must fail")
-	}
-}
-
-type failingWriter struct{}
-
-func (failingWriter) Write([]byte) (int, error) { return 0, errTestWrite }
-
-var errTestWrite = errors.New("test writer fails")
-
-func TestStageFromUnreadableSource(t *testing.T) {
-	if err := stageFrom(t.TempDir(), t.TempDir(), "x", &bytes.Buffer{}); err == nil {
-		t.Fatal("staging from a directory must fail the binary read")
-	}
-}
-
-func TestStageFromFailingWriter(t *testing.T) {
-	self, err := os.Executable()
-	if err != nil {
-		t.Skip("needs own binary path")
-	}
-	if err := stageFrom(self, t.TempDir(), "x", failingWriter{}); err == nil {
-		t.Fatal("staging with a failing report writer must fail")
 	}
 }
 
@@ -215,7 +198,7 @@ func TestRunSeedFailsWhenDestIsAFile(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if err := run(context.Background(),
 		[]string{"seed", "--dest", f.Name()},
-		nil, &stdout, &stderr, os.Getenv); err == nil {
+		nil, &stdout, &stderr, noEnv); err == nil {
 		t.Fatal("seed into a file path must fail")
 	}
 }
