@@ -1,7 +1,5 @@
 # eshu-collector-prometheus-mimir
 
-Status: pre-release. It isn't the live Prometheus/Mimir producer for Eshu yet, and Eshu core still owns admission and storage.
-
 This collector asks a Prometheus or Grafana Mimir target what it is scraping (or which allowlisted structural labels Mimir knows), which recording and alerting rules it is running, which alerts are active, and optionally which service-graph edges `traces_service_graph_request_total` reports. It turns the answers into six core observability fact kinds (`observability.source_instance`, `observability.observed_target`, `observability.observed_rule`, `observability.active_alert`, `observability.service_graph_edge`, and `observability.coverage_warning`) for Eshu. Raw time-series data, PII, credentials, and non-allowlisted labels or annotations never enter facts.
 
 ```mermaid
@@ -19,14 +17,24 @@ Pick it up when Eshu should know which scrape targets (or Mimir structural label
 
 Put it back down if you want arbitrary metric series, ad-hoc PromQL, or a replacement for either system. It reads up to 4 read-only GET endpoint patterns per claim (`/api/v1/targets` on Prometheus or `/api/v1/label/{name}/values` per discovery label on Mimir, plus `/api/v1/rules`, `/api/v1/alerts`, and optionally `/api/v1/query` when `collect_service_graph: true`), and it writes nothing to the provider.
 
-## Fastest smoke test
+## Local quickstart
+
+[request.example.json](request.example.json) is a sanitized host request with placeholder values. Replace `base_url` in its `config.targets` entry (and the claim scope to match) with your Prometheus or Mimir endpoint, then run:
 
 ```bash
-docker run -i IMAGE < request.json
-go run ./cmd/collector < request.json > result.json
+go run ./cmd/collector --sdk-stdio < request.example.json
 ```
 
-One request in, one result out, plus a `seed` subcommand that stages the binary and manifest for the host init container. Deployment details live in [docs/guides/operations.md](docs/guides/operations.md).
+One request in, one result out on stdout, plus a `seed` subcommand that stages the binary and manifest for the host init container. With the placeholder host the provider is unreachable, so the result reports a retryable failure instead of facts; against a reachable target it returns the collected facts. Deployment details live in [docs/guides/operations.md](docs/guides/operations.md).
+
+## Authentication
+
+The collector only sends the headers its config names, over read-only GET requests:
+
+- `token_env` names an environment variable whose value is sent as `Authorization: Bearer <token>`. Omit it for credential-free targets. There is no inline-token or basic-auth option.
+- `tenant_id` (or `tenant_id_env`, which wins when set) is sent as `X-Scope-OrgID: <tenant_id>`, for multi-tenant Mimir and Grafana Cloud deployments.
+
+Give the token the minimum read-only access these endpoints need: `GET /api/v1/targets?state=active` (Prometheus), `GET /api/v1/label/{name}/values` (Mimir), `GET /api/v1/rules`, `GET /api/v1/alerts`, and `GET /api/v1/query` only when `collect_service_graph: true`. For Grafana Cloud, issue a token scoped to `metrics:read`. Full details are in [docs/reference/configuration.md](docs/reference/configuration.md).
 
 ## Reading map
 
@@ -36,7 +44,7 @@ One request in, one result out, plus a `seed` subcommand that stages the binary 
 | configure Prometheus and Mimir targets | [docs/reference/configuration.md](docs/reference/configuration.md) |
 | ship it, watch it, fix it | [docs/guides/operations.md](docs/guides/operations.md) |
 
-Files you'll open along the way: [config.example.yaml](config.example.yaml), [grant.example.json](grant.example.json), [manifest.yaml](manifest.yaml), and the [Dockerfile](Dockerfile).
+Files you'll open along the way: [request.example.json](request.example.json), [config.example.yaml](config.example.yaml), [grant.example.json](grant.example.json), [manifest.yaml](manifest.yaml), and the [Dockerfile](Dockerfile).
 
 ## Related repos
 

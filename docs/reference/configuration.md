@@ -32,7 +32,14 @@ Here's a trap worth flagging in friendly terms: there's no `limits` stanza and n
 
 Secrets travel by environment-variable name only. `token_env` and `tenant_id_env` name variables the collector process reads at claim time. Name a variable that resolves to nothing and the claim fails closed with an error that names the variable, never a value. Resolved credentials stay out of facts, source URIs, logs, and statuses.
 
-Give the credential only the read access the collector's read-only GET endpoints need — up to 4 endpoint patterns per claim (`/api/v1/targets` on Prometheus or `/api/v1/label/{name}/values` per discovery label on Mimir, plus `/api/v1/rules`, `/api/v1/alerts`, and optionally `/api/v1/query` when `collect_service_graph` is enabled). This repo doesn't name Prometheus or Mimir auth scopes or roles, because the code doesn't define them. Plenty of in-cluster targets need no token at all, and that's fine. Just omit `token_env`.
+The collector sends exactly two credential headers, and only when the corresponding config resolves to a value:
+
+| Config key | Header sent | Notes |
+| --- | --- | --- |
+| `token_env` | `Authorization: Bearer <value of the named environment variable>` | Env-reference only; there is no inline-token or basic-auth option. Omit for credential-free targets. |
+| `tenant_id` / `tenant_id_env` | `X-Scope-OrgID: <tenant value>` | `tenant_id_env` wins over the literal `tenant_id` when set. Used by multi-tenant Mimir and Grafana Cloud. |
+
+Give the credential only the read access the collector's read-only GET endpoints need — up to 4 endpoint patterns per claim (`GET /api/v1/targets?state=active` on Prometheus, or `GET /api/v1/label/{name}/values` per discovery label on Mimir, plus `GET /api/v1/rules`, `GET /api/v1/alerts`, and optionally `GET /api/v1/query` when `collect_service_graph` is enabled). For Grafana Cloud, issue a token scoped to `metrics:read` and set `tenant_id_env` to the environment variable holding your tenant (stack) ID. Plenty of in-cluster targets need no token at all, and that's fine. Just omit `token_env`.
 
 ## Grants
 

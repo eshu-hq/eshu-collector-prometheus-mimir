@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 eshu-hq
 
-// Package collector is the Eshu Prometheus-Mimir collector, extracted from
-// the Eshu core repository (eshu-hq/eshu#8864, part of epic #6707).
+// Package collector is the Eshu Prometheus-Mimir collector.
 //
 // It runs through the Eshu component-extension host with the process runner:
 // the host writes one bounded collector-sdk/v1alpha1 request to stdin and
@@ -10,8 +9,7 @@
 // collector reads bounded Prometheus-compatible metadata (targets on
 // Prometheus, allowlisted label discovery on Mimir, rules and active alerts
 // on both providers, and optional service-graph edges) and emits the six core
-// observability kinds at schema 1.0.0. It is pre-release and holds no
-// producer authority until its reviewed cutover.
+// observability kinds at schema 1.0.0.
 //
 // Boundary: this package imports only the published eshu-sdk modules
 // (github.com/eshu-hq/eshu-sdk/collector,

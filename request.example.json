@@ -1,0 +1,67 @@
+{
+  "protocol_version": "collector-sdk/v1alpha1",
+  "claim": {
+    "component_id": "dev.eshu.collector.prometheus-mimir",
+    "instance_id": "collector-prometheus-example",
+    "collector_kind": "prometheus_mimir",
+    "source_system": "prometheus_mimir",
+    "scope": {
+      "id": "prometheus:example:prod",
+      "kind": "metric_source"
+    },
+    "source_run_id": "example-run",
+    "generation_id": "prometheus-mimir:example:1",
+    "work_item_id": "example-work",
+    "fencing_token": "7",
+    "attempt": 1,
+    "deadline": "2099-01-01T00:00:00Z",
+    "config_handle": "example-config"
+  },
+  "contract": {
+    "protocol_version": "collector-sdk/v1alpha1",
+    "facts": [
+      {
+        "kind": "observability.source_instance",
+        "schema_versions": ["1.0.0"],
+        "source_confidence": ["reported"]
+      },
+      {
+        "kind": "observability.observed_target",
+        "schema_versions": ["1.0.0"],
+        "source_confidence": ["reported"]
+      },
+      {
+        "kind": "observability.observed_rule",
+        "schema_versions": ["1.0.0"],
+        "source_confidence": ["reported"]
+      },
+      {
+        "kind": "observability.active_alert",
+        "schema_versions": ["1.0.0"],
+        "source_confidence": ["reported"]
+      },
+      {
+        "kind": "observability.service_graph_edge",
+        "schema_versions": ["1.0.0"],
+        "source_confidence": ["reported"]
+      },
+      {
+        "kind": "observability.coverage_warning",
+        "schema_versions": ["1.0.0"],
+        "source_confidence": ["reported"]
+      }
+    ]
+  },
+  "config": {
+    "targets": [
+      {
+        "provider": "prometheus",
+        "scope_id": "prometheus:example:prod",
+        "instance_id": "prometheus-example",
+        "base_url": "https://prometheus.example.test",
+        "resource_limit": 100,
+        "enabled": true
+      }
+    ]
+  }
+}

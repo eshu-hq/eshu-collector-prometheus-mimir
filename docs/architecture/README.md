@@ -4,15 +4,11 @@ Prometheus and Mimir speak nearly the same dialect, so one collector handles bot
 
 ## The lay of the land
 
-See [Diagrams](../diagrams/README.md) for the picture.
-
-Text version: provider API into this collector, collector into the extension host, host into Eshu core. The host hands over one claim, validates the result, and owns claims and commits. Core owns admission, projection, and persistence. This collector minds the provider conversation and the translation into facts.
+Provider API into this collector, collector into the extension host, host into Eshu core. The host hands over one claim, validates the result, and owns claims and commits. Core owns admission, projection, and persistence. This collector minds the provider conversation and the translation into facts.
 
 ## One claim's journey
 
-See [Diagrams](../diagrams/README.md) for the picture.
-
-Without the diagram: the claim names a scope, config resolves that scope to one target, and credentials resolve from the environment before any network call. Prometheus targets get asked for active scrape targets (`GET /api/v1/targets?state=active`). Mimir targets skip `/api/v1/targets` (because Mimir exposes no scrape-target state) and instead run allowlisted structural label discovery (`GET /api/v1/label/{name}/values`, one request per discovery label). Both providers then get asked for rules (`GET /api/v1/rules`) and active alerts (`GET /api/v1/alerts`), and optionally service-graph rates (`GET /api/v1/query`) when `collect_service_graph: true` — up to 4 read-only GET endpoint patterns per claim. A failed claim emits no facts at all, so you never have to wonder whether a result is half one thing and half another.
+The claim names a scope, config resolves that scope to one target, and credentials resolve from the environment before any network call. Prometheus targets get asked for active scrape targets (`GET /api/v1/targets?state=active`). Mimir targets skip `/api/v1/targets` (because Mimir exposes no scrape-target state) and instead run allowlisted structural label discovery (`GET /api/v1/label/{name}/values`, one request per discovery label). Both providers then get asked for rules (`GET /api/v1/rules`) and active alerts (`GET /api/v1/alerts`), and optionally service-graph rates (`GET /api/v1/query`) when `collect_service_graph: true` — up to 4 read-only GET endpoint patterns per claim. A failed claim emits no facts at all, so you never have to wonder whether a result is half one thing and half another.
 
 ## Facts you'll receive
 
@@ -35,4 +31,4 @@ The structural redaction line is firm. Sanitized PromQL expressions (non-allowli
 
 This collector never writes to Prometheus or Mimir and never stores raw time-series samples. It holds no Postgres, graph, queue, lease, reducer, API, or MCP handle, and it never imports Eshu core internals. `boundary_test.go` enforces that boundary on every test run. MCP, by the way, is a separate Eshu surface entirely, so don't look for query tools here. The collector doesn't build the durable envelope or commit facts either. And it never asks Mimir for `/api/v1/targets` — it uses allowlisted label discovery on Mimir instead. That last one sounds small until you've debugged a collector that did.
 
-Parity evidence lives in `testdata/8864-parity-prometheus-mimir.json` alongside `parity_test.go` and `parity_signals_test.go`, if you ever need to prove this extraction still behaves like the producer it came from. Regenerate fixtures only from their original source, never from this package's own output. That way lies self-fulfilling tests.
+Parity evidence lives in `testdata/` alongside the parity tests, if you ever need to prove this extraction still behaves like the producer it came from. Regenerate fixtures only from their original source, never from this package's own output. That way lies self-fulfilling tests.
