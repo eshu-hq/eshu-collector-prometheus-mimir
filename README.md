@@ -1,6 +1,6 @@
 # eshu-collector-prometheus-mimir
 
-This collector asks a Prometheus or Grafana Mimir target what it is scraping (or which allowlisted structural labels Mimir knows), which recording and alerting rules it is running, which alerts are active, and optionally which service-graph edges `traces_service_graph_request_total` reports. It turns the answers into six core observability fact kinds (`observability.source_instance`, `observability.observed_target`, `observability.observed_rule`, `observability.active_alert`, `observability.service_graph_edge`, and `observability.coverage_warning`) for Eshu. Raw time-series data, PII, credentials, and non-allowlisted labels or annotations never enter facts.
+This collector reads active scrape targets (Prometheus) or allowlisted structural label metadata (Grafana Mimir), recording and alerting rules, active alerts, and optional `traces_service_graph_request_total` edges from a Prometheus or Mimir target, emitting six core observability fact kinds (`observability.source_instance`, `observability.observed_target`, `observability.observed_rule`, `observability.active_alert`, `observability.service_graph_edge`, and `observability.coverage_warning`). Within Eshu's context graph, it links live alert rules, recording rules, active alerts, and scraped targets to the services and workloads they monitor across the delivery supply chain. Raw time-series samples, PII, credentials, and non-allowlisted labels or annotations never enter facts.
 
 ```mermaid
 flowchart LR
@@ -9,7 +9,7 @@ flowchart LR
     C --> D["Eshu core"]
 ```
 
-In words: the provider answers, this collector translates, the host validates, and core stores. One claim (one bounded unit of work) names one metric target, and the collector reads just that target.
+In words: the provider answers, this collector translates, the host validates, and core stores. One claim (one bounded unit of work) names one metric target, and the collector reads just that target. For full platform architecture and collector setup, see the [central Eshu documentation](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md).
 
 ## Pick this up if…
 
@@ -27,14 +27,26 @@ go run ./cmd/collector --sdk-stdio < request.example.json
 
 One request in, one result out on stdout, plus a `seed` subcommand that stages the binary and manifest for the host init container. With the placeholder host the provider is unreachable, so the result reports a retryable failure instead of facts; against a reachable target it returns the collected facts. Deployment details live in [docs/guides/operations.md](docs/guides/operations.md).
 
-## Authentication
+## Required permissions and least-privilege token scopes
 
-The collector only sends the headers its config names, over read-only GET requests:
+Every request this collector sends is a read-only HTTP `GET`. It never writes metrics, edits rules, or calls admin endpoints. Credentials come from environment variables at claim time and never appear in facts, logs, or status output:
 
-- `token_env` names an environment variable whose value is sent as `Authorization: Bearer <token>`. Omit it for credential-free targets. There is no inline-token or basic-auth option.
-- `tenant_id` (or `tenant_id_env`, which wins when set) is sent as `X-Scope-OrgID: <tenant_id>`, for multi-tenant Mimir or gateways expecting that header.
+| Config key | Header sent | Behavior |
+| --- | --- | --- |
+| `token_env` | `Authorization: Bearer <token>` | Optional env var name. Omit for unauthenticated in-cluster targets; inline tokens and HTTP Basic Auth are not supported. |
+| `tenant_id` / `tenant_id_env` | `X-Scope-OrgID: <tenant_id>` | Optional multi-tenant Mimir or gateway header. `tenant_id_env` overrides literal `tenant_id` when set. |
 
-Give the token the minimum read-only access these endpoints need: `GET /api/v1/targets?state=active` (Prometheus), `GET /api/v1/label/{name}/values` (Mimir), `GET /api/v1/rules`, `GET /api/v1/alerts`, and `GET /api/v1/query` only when `collect_service_graph: true`. Direct Grafana Cloud Hosted Prometheus/Mimir endpoints expect HTTP Basic Auth (`<instance_id>:<token>`), not bare `Authorization: Bearer` plus `X-Scope-OrgID`, so reach them through an auth-terminating gateway/proxy that accepts the bearer token and translates/injects Basic Auth upstream; the upstream token needs the `metrics:read` access-policy scope. Full details are in [docs/reference/configuration.md](docs/reference/configuration.md).
+If `token_env` or `tenant_id_env` is configured but resolves empty, the claim fails closed before any network call. An HTTP `401` or `403` from a provider endpoint yields a `partial` result with a `permission_hidden` coverage warning.
+
+Grant the bearer token or gateway identity read-only `GET` access only to the endpoints your target uses (under any configured `path_prefix`):
+
+| Provider | Read-only GET endpoints | Purpose |
+| --- | --- | --- |
+| Prometheus (`provider: prometheus`) | `/api/v1/targets?state=active`, `/api/v1/rules`, `/api/v1/alerts` | Active scrape targets, recording and alerting rules, and active alerts. |
+| Mimir (`provider: mimir`) | `/api/v1/label/{name}/values`, `/api/v1/rules`, `/api/v1/alerts` | Allowlisted structural label metadata discovery, rules, and active alerts scoped to `X-Scope-OrgID`. |
+| Either (optional) | `/api/v1/query` | Required only when `collect_service_graph: true` (queries `traces_service_graph_request_total` rate). |
+
+Direct Grafana Cloud Hosted Prometheus/Mimir endpoints require HTTP Basic Auth (`<instance_id>:<token>`), not bare `Authorization: Bearer` plus `X-Scope-OrgID`. Reach them through an auth-terminating proxy or gateway that accepts Bearer auth and injects Basic Auth upstream using a token scoped to `metrics:read`. Full details are in [docs/reference/configuration.md](docs/reference/configuration.md).
 
 ## Reading map
 
@@ -52,13 +64,13 @@ Files you'll open along the way: [request.example.json](request.example.json), [
 - [eshu](https://github.com/eshu-hq/eshu): core and the extension host that runs this collector.
 - [eshu-sdk](https://github.com/eshu-hq/eshu-sdk): the collector and fact-schema modules pinned here.
 - [eshu-deploy](https://github.com/eshu-hq/eshu-deploy): deployment wiring for Eshu components.
-- [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), and the 31-repo [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
+- Central Eshu docs: [Documentation Home](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md), and the [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
 
 ## One difference to keep straight
 
 Prometheus and Mimir share most of this collector, but not all of it. Prometheus targets read active scrape targets from `GET /api/v1/targets?state=active`. Mimir targets skip `/api/v1/targets` entirely (because Mimir doesn't expose scrape-target state) and instead run allowlisted structural label discovery via `GET /api/v1/label/{name}/values`, emitting a Mimir discovery `observability.observed_target` when allowlisted values are present. Both providers read rules (`GET /api/v1/rules`), active alerts (`GET /api/v1/alerts`), and optional service-graph edges (`GET /api/v1/query` when `collect_service_graph: true`). If a Mimir activation shows no scrape targets, that's the design talking, not a bug you need to chase.
 
-Manifest version today is `0.1.3` for collector kind `prometheus_mimir`.
+Manifest version today is `0.2.0` for collector kind `prometheus_mimir`.
 Exact SDK pins and the publish flow sit in [docs/guides/operations.md](docs/guides/operations.md).
 If a fact kind ever changes, the manifest and [docs/architecture/README.md](docs/architecture/README.md) change together.
 
