@@ -9,7 +9,7 @@ Never log a token, tenant ID, URL, or provider body.
 
 ## Local checks
 
-You need Go (see `go.mod`) and `golangci-lint` v2.12.2.
+You need Go (see `go.mod`) and `golangci-lint` v2.13.0.
 
 ```sh
 make ci   # lint + test + race, the whole local contract
