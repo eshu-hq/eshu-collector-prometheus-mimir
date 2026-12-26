@@ -41,7 +41,7 @@
 #   dorny/paths-filter v4                ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
 # Go tools (hash-verified by the toolchain on install; versions owned by the
 # reusable, except gosec which this repo holds at v2.30.0 via its input):
-#   golangci-lint v2.12.2 (config in .golangci.yml)
+#   golangci-lint v2.13.0 (config in .golangci.yml)
 #   govulncheck v1.9.0, run with -scan package (Go 1.26 SSA-safe)
 #   gosec v2.30.0, never blocking on PRs; scheduled runs with findings fail
 #   red (this repo: 1 LOW G101 on the MetricRedactions metric-name constant
@@ -169,7 +169,7 @@ jobs:
       # upgrade a scanner. (gosec stays at v2.30.0, newer than the default;
       # shellcheck has no version input: the reusable pins its action by
       # SHA, which the v2 pin freezes.)
-      golangci-lint-version: v2.12.2
+      golangci-lint-version: v2.13.0
       govulncheck-version: v1.9.0
       gosec-version: v2.30.0
       actionlint-version: 1.7.12

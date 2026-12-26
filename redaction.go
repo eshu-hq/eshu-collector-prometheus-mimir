@@ -4,13 +4,13 @@
 package collector
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"net/url"
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/eshu-hq/eshu-sdk/collector/redact"
 )
 
 const (
@@ -28,18 +28,19 @@ var (
 
 // fingerprint returns the SHA-256 fingerprint for a sensitive value, or ""
 // when the value is blank. Fingerprints correlate facts without retaining
-// raw secrets, URLs, or label values.
+// raw secrets, URLs, or label values. It delegates to the SDK redact package
+// so every collector shares one fingerprint encoding.
 func fingerprint(value string) string {
-	trimmed := strings.TrimSpace(value)
-	if trimmed == "" {
-		return ""
-	}
-	sum := sha256.Sum256([]byte(trimmed))
-	return "sha256:" + hex.EncodeToString(sum[:])
+	return redact.Fingerprint(value)
 }
 
+// fingerprintJoined fingerprints values joined with "\x00", or "" when every
+// part is blank. All callers pass pre-trimmed parts with at least one
+// non-blank value (targetIdentity, fingerprintLabelMap, and normalizeAlert
+// each return early on the all-blank shape), which is exactly the domain
+// where the SDK encoding agrees with the previous local one.
 func fingerprintJoined(values ...string) string {
-	return fingerprint(strings.Join(values, "\x00"))
+	return redact.FingerprintJoined(values...)
 }
 
 func sortedKeys(values map[string]any) []string {

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 eshu-hq
 
-// Command collector is the Eshu Prometheus-Mimir collector entrypoint. With
-// no arguments (or --sdk-stdio) it serves one claim: it reads one
-// collector-sdk/v1alpha1 request from stdin and writes one result to stdout.
 package main
 
 import (
