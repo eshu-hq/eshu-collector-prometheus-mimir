@@ -19,7 +19,7 @@ make ci   # lint + test + race, the whole local contract
 `.golangci.yml`, org lint set; no baselines), the gofumpt format check,
 `go mod tidy -diff`, and the 500-line cap on `.go` files. `make race`
 also enforces the statement-coverage floor (`COVERAGE_FLOOR`, at 94.7%,
-past the 90% finish line; it may only rise). `make actionlint` mirrors
+above the 90% target; it may only rise). `make actionlint` mirrors
 the actionlint lane.
 
 ## CI lanes
@@ -40,8 +40,8 @@ plus the Go lanes.
 Weekly, `govulncheck` and `gosec` run on a schedule and fail red on
 findings; triage rides the run page and the uploaded SARIF artifact.
 Neither lane uploads to the Security tab nor files an issue: the reusable
-runs on `contents: read` (fork safety), so per-scan filing waits on the
-upstream hook (eshu-hq/.github#10). Dependabot proposes weekly grouped
+runs on `contents: read` (fork safety), so automated per-scan filing is
+not enabled in the reusable workflow. Dependabot proposes weekly grouped
 `gomod` and `github-actions` bumps.
 
 The manifest keeps its all-zero placeholder digest on purpose: it is

@@ -73,7 +73,7 @@ func (h Handler) Handle(ctx context.Context, request Request) sdk.Result {
 		if errors.As(err, &cfgErr) {
 			class = cfgErr.FailureClass()
 		}
-		if strings.Contains(err.Error(), "is not configured") {
+		if errors.Is(err, ErrScopeNotConfigured) {
 			return h.retryableResult(claim, started, FailureStaleClaim, 0)
 		}
 		return h.terminalResult(claim, started, class, "invalid activation config")

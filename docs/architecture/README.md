@@ -8,6 +8,30 @@ Provider API into this collector, collector into the extension host, host into E
 
 ## One claim's journey
 
+```mermaid
+sequenceDiagram
+    participant Host as Extension host
+    participant Col as Collector
+    participant Proxy as Auth proxy (Grafana Cloud)
+    participant API as Prometheus / Mimir
+    Host->>Col: claim + config (stdin)
+    Col->>Col: resolve token_env, tenant_id_env, check grant
+    Col->>Proxy: Bearer + optional X-Scope-OrgID
+    alt provider == prometheus
+        Proxy->>API: GET /api/v1/targets?state=active
+    else provider == mimir
+        Proxy->>API: GET /api/v1/label/{name}/values
+    end
+    Proxy->>API: GET /api/v1/rules, /api/v1/alerts
+    opt collect_service_graph == true
+        Proxy->>API: GET /api/v1/query (service graph)
+    end
+    API-->>Col: metadata (metrics:read)
+    Col-->>Host: Result on stdout (facts + warnings)
+```
+
+Direct Grafana Cloud Hosted Prometheus/Mimir endpoints require HTTP Basic Auth (`<instance_id>:<token>`), so place an auth-terminating proxy that accepts Bearer tokens in front of this collector.
+
 The claim names a scope, config resolves that scope to one target, and credentials resolve from the environment before any network call. Prometheus targets get asked for active scrape targets (`GET /api/v1/targets?state=active`). Mimir targets skip `/api/v1/targets` (because Mimir exposes no scrape-target state) and instead run allowlisted structural label discovery (`GET /api/v1/label/{name}/values`, one request per discovery label). Both providers then get asked for rules (`GET /api/v1/rules`) and active alerts (`GET /api/v1/alerts`), and optionally service-graph rates (`GET /api/v1/query`) when `collect_service_graph: true` — up to 4 read-only GET endpoint patterns per claim. A failed claim emits no facts at all, so you never have to wonder whether a result is half one thing and half another.
 
 ## Facts you'll receive
