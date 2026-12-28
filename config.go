@@ -39,6 +39,10 @@ type activationTargetJSON struct {
 	ServiceGraphWindow  string   `json:"service_graph_window"`
 }
 
+// ErrScopeNotConfigured reports that a claim names a scope not present in the
+// enabled activation targets.
+var ErrScopeNotConfigured = errors.New("is not configured")
+
 // Settings is the validated per-claim configuration.
 type Settings struct {
 	Targets []TargetConfig
@@ -99,7 +103,7 @@ func ParseSettings(raw map[string]any, claimScopeID string, getenv func(string) 
 			}
 		}
 		if !found {
-			return Settings{}, configErrorf("claim scope %q is not configured", strings.TrimSpace(claimScopeID))
+			return Settings{}, configErrorf("claim scope %q %w", strings.TrimSpace(claimScopeID), ErrScopeNotConfigured)
 		}
 	}
 	return Settings{Targets: targets}, nil
