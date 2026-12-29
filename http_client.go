@@ -37,6 +37,7 @@ type HTTPClient struct {
 	baseURL    *url.URL
 	httpClient transport.HTTPDoer
 	clock      *clockSource
+	telemetry  *Telemetry
 }
 
 type apiResponse[T any] struct {
@@ -125,9 +126,10 @@ type ruleResource struct {
 
 // HTTPClientConfig configures the bounded Prometheus-compatible REST client.
 type HTTPClientConfig struct {
-	BaseURL string
-	Client  transport.HTTPDoer
-	Now     func() time.Time
+	BaseURL   string
+	Client    transport.HTTPDoer
+	Now       func() time.Time
+	Telemetry *Telemetry
 }
 
 // NewHTTPClient builds a bounded Prometheus-compatible REST client.
@@ -144,7 +146,7 @@ func NewHTTPClient(config HTTPClientConfig) (HTTPClient, error) {
 	if config.Now != nil {
 		clock = &clockSource{now: config.Now}
 	}
-	return HTTPClient{baseURL: base, httpClient: client, clock: clock}, nil
+	return HTTPClient{baseURL: base, httpClient: client, clock: clock, telemetry: config.Telemetry}, nil
 }
 
 func (c HTTPClient) currentTime() time.Time {
@@ -290,13 +292,19 @@ func (c HTTPClient) doJSON(
 	result *CollectionResult,
 	resourceClass string,
 ) (bool, error) {
-	err := transport.DoJSON(ctx, transport.JSONRequest{
+	operation := prometheusOperationForEndpoint(endpoint)
+	fetchCtx, fetchSpan := c.telemetry.StartFetch(ctx, target.Provider, operation)
+	defer fetchSpan.End()
+	started := c.currentTime()
+	var handledStatusClass string
+
+	err := transport.DoJSON(fetchCtx, transport.JSONRequest{
 		Provider:   "metric",
 		Method:     http.MethodGet,
 		BaseURL:    c.baseURL,
 		PathPrefix: target.PathPrefix,
 		Endpoint:   endpoint,
-		Operation:  prometheusOperationForEndpoint(endpoint),
+		Operation:  operation,
 		Query:      query,
 		Out:        out,
 		Client:     c.httpClient,
@@ -316,28 +324,48 @@ func (c HTTPClient) doJSON(
 			}
 		},
 		StatusError: func(resp *http.Response) error {
-			ok, err := c.handleStatus(resp, result, resourceClass)
+			ok, statusClass, err := c.handleStatus(resp, result, resourceClass)
 			if err != nil {
 				return err
 			}
 			if !ok {
+				handledStatusClass = statusClass
 				return transport.ErrStatusHandled
 			}
 			return nil
 		},
 	})
+	duration := c.currentTime().Sub(started)
 	if errors.Is(err, transport.ErrStatusHandled) {
+		c.telemetry.MarkSpanOK(fetchSpan, handledStatusClass)
+		c.telemetry.RecordProviderRequest(fetchCtx, target.Provider, handledStatusClass, 1)
+		c.telemetry.RecordFetchDuration(fetchCtx, target.Provider, handledStatusClass, duration)
 		return false, nil
 	}
 	if err != nil {
+		class := classifiedProviderFailure(err).FailureClass()
+		if fetchCtx.Err() != nil {
+			class = StatusClassCanceled
+		}
+		c.telemetry.MarkSpanError(fetchSpan, class)
+		c.telemetry.RecordProviderRequest(fetchCtx, target.Provider, class, 1)
+		c.telemetry.RecordFetchDuration(fetchCtx, target.Provider, class, duration)
 		return false, err
 	}
 	if statusReader, ok := out.(apiStatusReader); ok {
 		status, errorType := statusReader.apiStatus()
 		if status != "" && status != "success" {
-			return false, ProviderAPIError{Status: status, ErrorType: errorType, Operation: prometheusOperationForEndpoint(endpoint)}
+			apiErr := ProviderAPIError{Status: status, ErrorType: errorType, Operation: operation}
+			class := classifiedProviderFailure(apiErr).FailureClass()
+			c.telemetry.MarkSpanError(fetchSpan, class)
+			c.telemetry.RecordProviderRequest(fetchCtx, target.Provider, class, 1)
+			c.telemetry.RecordFetchDuration(fetchCtx, target.Provider, class, duration)
+			return false, apiErr
 		}
 	}
+	c.telemetry.MarkSpanOK(fetchSpan, StatusClassOK)
+	c.telemetry.RecordProviderRequest(fetchCtx, target.Provider, StatusClassOK, 1)
+	c.telemetry.RecordFetchDuration(fetchCtx, target.Provider, StatusClassOK, duration)
 	return true, nil
 }
 
@@ -361,20 +389,24 @@ func prometheusOperationForEndpoint(endpoint string) string {
 	}
 }
 
-func (c HTTPClient) handleStatus(resp *http.Response, result *CollectionResult, resourceClass string) (bool, error) {
+func (c HTTPClient) handleStatus(resp *http.Response, result *CollectionResult, resourceClass string) (bool, string, error) {
 	warning := Warning{ResourceClass: resourceClass, Reason: WarningPartial}
+	var statusClass string
 	switch resp.StatusCode {
 	case http.StatusForbidden, http.StatusUnauthorized:
 		warning.Reason = WarningPermissionHidden
+		statusClass = StatusClassPermissionHidden
 	case http.StatusNotFound, http.StatusMethodNotAllowed:
 		warning.Reason = WarningUnsupported
+		statusClass = StatusClassUnsupported
 	case http.StatusTooManyRequests:
 		warning.Reason = WarningRateLimited
+		statusClass = FailureRateLimited
 		result.Stats.RateLimits++
 	default:
-		return false, transport.HTTPError{Provider: "metric", StatusCode: resp.StatusCode, Message: http.StatusText(resp.StatusCode)}
+		return false, "", transport.HTTPError{Provider: "metric", StatusCode: resp.StatusCode, Message: http.StatusText(resp.StatusCode)}
 	}
 	result.Warnings = append(result.Warnings, warning)
 	result.Stats.Partial = true
-	return false, nil
+	return false, statusClass, nil
 }

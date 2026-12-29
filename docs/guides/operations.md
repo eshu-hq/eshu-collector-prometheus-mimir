@@ -40,7 +40,7 @@ You'll meet four states, and each one suggests a different next move:
 
 A failed claim emits no facts, which keeps your reasoning simple. Statuses carry a bounded failure class and counts only, never a provider body, a token, a tenant ID, or a scrape URL.
 
-Telemetry deserves a precise sentence or two. Names live in `telemetry.go` as constants so the host, dashboards, and this collector share one vocabulary: spans `prometheus_mimir.observe` and `prometheus_mimir.fetch`, plus counters under `eshu_dp_prometheus_mimir_` (the prefix the manifest declares), such as `eshu_dp_prometheus_mimir_facts_emitted_total` and `eshu_dp_prometheus_mimir_rate_limited_total`. The host owns emitting those signals, and labels stay bounded to `provider`, `status_class`, `fact_kind`, and `reason`. The binary itself exposes no metrics endpoint, since neither the `Dockerfile` nor `main.go` defines one. Don't go scraping a port that doesn't exist.
+Telemetry is bootstrapped per claim via `eshu-sdk/otel` (`BootstrapCollector`). Names live in `telemetry.go` so the host, dashboards, and this collector share one vocabulary: spans `prometheus_mimir.observe` and `prometheus_mimir.fetch`, plus seven metrics under `eshu_dp_prometheus_mimir_` (the prefix `manifest.yaml` declares) relayed in `Result.Telemetry`. Canonical trace-correlated JSON logs go to `stderr` only, while `stdout` stays pure single-document JSON `Result`. The binary itself exposes no HTTP `/metrics` port. Full metric, span, bucket, and redaction details live in [docs/reference/telemetry.md](../reference/telemetry.md).
 
 ## Troubleshooting
 
@@ -75,8 +75,10 @@ Exact pins from `go.mod`, with no `replace` directives and no `go.work`. The fil
 
 | Module | Pin |
 | --- | --- |
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.3.0` |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.5.0` |
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` |
+| `github.com/eshu-hq/eshu-sdk/otel` | `v0.1.0` |
+| `github.com/eshu-hq/eshu-sdk/runtimecontract` | `v0.5.0` |
 | `gopkg.in/yaml.v3` | `v3.0.1` |
 
 Go version in `go.mod`: `1.26.12`.
