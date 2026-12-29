@@ -5,14 +5,15 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"time"
 
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	sdkseed "github.com/eshu-hq/eshu-sdk/collector/seed"
 
 	collector "github.com/eshu-hq/eshu-collector-prometheus-mimir"
@@ -20,7 +21,9 @@ import (
 
 func main() {
 	if err := run(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr, os.Getenv); err != nil {
-		fmt.Fprintf(os.Stderr, "collector: %v\n", err)
+		if len(os.Args) > 1 && os.Args[1] == "seed" {
+			fmt.Fprintf(os.Stderr, "collector: %v\n", err)
+		}
 		os.Exit(1)
 	}
 }
@@ -60,27 +63,79 @@ func runClaim(
 	getenv func(string) string,
 	now func() time.Time,
 ) error {
+	return runClaimWithOptions(ctx, args, stdin, stdout, stderr, getenv, now, defaultClaimOptions())
+}
+
+func runClaimWithOptions(
+	ctx context.Context,
+	args []string,
+	stdin io.Reader,
+	stdout io.Writer,
+	stderr io.Writer,
+	getenv func(string) string,
+	now func() time.Time,
+	opts claimOptions,
+) error {
+	silenceOTELGlobals()
+
 	flags := flag.NewFlagSet("collector", flag.ContinueOnError)
-	flags.SetOutput(stderr)
+	flags.SetOutput(io.Discard)
 	flags.Bool("sdk-stdio", true, "read one collector SDK host request from stdin")
 	if err := flags.Parse(args); err != nil {
-		return err
+		newCanonicalLogger(stderr).ErrorContext(
+			context.WithoutCancel(ctx),
+			"invalid collector flags",
+			slog.String(collector.LabelReason, collector.ReasonInvalidFlags),
+		)
+		return errors.New("invalid collector flags")
 	}
 	if flags.NArg() > 0 {
-		return fmt.Errorf("unexpected argument %q", flags.Arg(0))
+		newCanonicalLogger(stderr).ErrorContext(
+			context.WithoutCancel(ctx),
+			"unexpected positional argument",
+			slog.String(collector.LabelReason, collector.ReasonUnexpectedArgument),
+		)
+		return errors.New("unexpected argument")
 	}
 	request, err := collector.ParseRequest(stdin)
 	if err != nil {
+		newCanonicalLogger(stderr).ErrorContext(
+			context.WithoutCancel(ctx),
+			"parse collector request failed",
+			slog.String(collector.LabelReason, collector.ReasonRequestParseFailed),
+		)
 		return err
 	}
-	handler := collector.Handler{Getenv: getenv, Now: now, Log: stderr}
-	result := handler.Handle(ctx, request)
-	encoded, err := json.Marshal(result)
-	if err != nil {
-		return errors.New("encode result")
+
+	sdkReq := sdk.Request{
+		ProtocolVersion: request.ProtocolVersion,
+		Claim:           request.Claim,
+		Contract:        request.Contract,
+		Config:          request.Config,
+		TraceContext:    resolveRequestTraceContext(request.TraceContext, getenv),
 	}
-	if _, err := stdout.Write(append(encoded, '\n')); err != nil {
-		return fmt.Errorf("write result: %w", err)
+	tracedCtx, backend, tel := bootstrapCollectorRuntime(ctx, sdkReq, stderr, opts)
+
+	handler := collector.Handler{
+		Getenv:    getenv,
+		Now:       now,
+		Telemetry: tel,
+		Logger:    backend.logger,
+	}
+	result := handler.Handle(tracedCtx, request)
+	result.Telemetry = finalizeTelemetry(tracedCtx, backend.logger, backend.collect, backend.shutdown)
+
+	payload, err := encodeResultWithByteCap(tracedCtx, backend.logger, result, opts.maxResultBytes)
+	if err != nil {
+		return err
+	}
+	if _, err := stdout.Write(payload); err != nil {
+		backend.logger.ErrorContext(
+			context.WithoutCancel(tracedCtx),
+			"write collector result failed",
+			slog.String(collector.LabelReason, collector.ReasonResultWriteFailed),
+		)
+		return errors.New("write result failed")
 	}
 	return nil
 }

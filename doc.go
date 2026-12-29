@@ -13,12 +13,14 @@
 //
 // Boundary: this package imports only the published eshu-sdk modules
 // (github.com/eshu-hq/eshu-sdk/collector,
-// github.com/eshu-hq/eshu-sdk/factschema), the standard library, and its own
-// internal helpers. It never imports go/internal, another collector
-// implementation, or any core Postgres, graph, queue, lease, reducer, API,
-// MCP, or workflow handle; the import-boundary test enforces this. The host,
-// not this package, builds the core fact envelope, validates the result, and
-// owns claims and commits.
+// github.com/eshu-hq/eshu-sdk/factschema,
+// github.com/eshu-hq/eshu-sdk/otel,
+// github.com/eshu-hq/eshu-sdk/runtimecontract), OpenTelemetry and logr
+// packages, the standard library, and its own internal helpers. It never
+// imports go/internal, another collector implementation, or any core
+// Postgres, graph, queue, lease, reducer, API, MCP, or workflow handle; the
+// import-boundary test enforces this. The host, not this package, builds the
+// core fact envelope, validates the result, and owns claims and commits.
 //
 // Structural redaction: sanitized PromQL expressions, extracted metric and
 // structural label-matcher references, allowlisted low-cardinality labels and

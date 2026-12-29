@@ -16,9 +16,9 @@ import (
 // TestImportBoundaryRejectsCoreAndCrossCollectorImports is the CI gate that
 // keeps a standalone collector repository standalone: no Eshu internal
 // implementation imports and no cross-collector implementation imports. Only
-// the published eshu-sdk modules plus the standard library and yaml are
-// allowed. The self-import prefix is derived from go.mod so renaming the
-// module can never desync this allowlist.
+// the published eshu-sdk modules, OpenTelemetry / logr telemetry dependencies,
+// the standard library, and yaml are allowed. The self-import prefix is
+// derived from go.mod so renaming the module can never desync this allowlist.
 func TestImportBoundaryRejectsCoreAndCrossCollectorImports(t *testing.T) {
 	t.Parallel()
 
@@ -36,6 +36,10 @@ func allowedImportPrefixes(module string) []string {
 		module,
 		"github.com/eshu-hq/eshu-sdk/collector",
 		"github.com/eshu-hq/eshu-sdk/factschema",
+		"github.com/eshu-hq/eshu-sdk/otel",
+		"github.com/eshu-hq/eshu-sdk/runtimecontract",
+		"go.opentelemetry.io/otel",
+		"github.com/go-logr/logr",
 		"gopkg.in/yaml.v3",
 	}
 }

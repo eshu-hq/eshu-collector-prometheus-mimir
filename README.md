@@ -55,6 +55,7 @@ Direct Grafana Cloud Hosted Prometheus/Mimir endpoints require HTTP Basic Auth (
 | see how targets and rules become facts | [docs/architecture/README.md](docs/architecture/README.md) |
 | look up the emitted fact kinds | [docs/reference/facts.md](docs/reference/facts.md) |
 | configure Prometheus and Mimir targets | [docs/reference/configuration.md](docs/reference/configuration.md) |
+| inspect metrics, spans, and stderr log contracts | [docs/reference/telemetry.md](docs/reference/telemetry.md) |
 | ship it, watch it, fix it | [docs/guides/operations.md](docs/guides/operations.md) |
 
 Files you'll open along the way: [request.example.json](request.example.json), [config.example.yaml](config.example.yaml), [grant.example.json](grant.example.json), [manifest.yaml](manifest.yaml), and the [Dockerfile](Dockerfile).

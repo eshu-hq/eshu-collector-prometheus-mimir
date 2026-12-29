@@ -19,13 +19,18 @@ import (
 // plus the activation config, which is far smaller than this.
 const MaxRequestBytes = 1 << 20
 
+// MaxResultBytes caps the encoded stdout Result JSON (including trailing
+// newline). It aligns with the default host process.stdout_limit_bytes (64 MiB).
+const MaxResultBytes = 64 << 20
+
 // Request is the bounded JSON document the extension host writes to stdin. It
 // matches the host's extensionhost.Request wire shape.
 type Request struct {
-	ProtocolVersion string         `json:"protocol_version"`
-	Claim           sdk.Claim      `json:"claim"`
-	Contract        sdk.Contract   `json:"contract"`
-	Config          map[string]any `json:"config,omitempty"`
+	ProtocolVersion string            `json:"protocol_version"`
+	Claim           sdk.Claim         `json:"claim"`
+	Contract        sdk.Contract      `json:"contract"`
+	Config          map[string]any    `json:"config,omitempty"`
+	TraceContext    *sdk.TraceContext `json:"trace_context,omitempty"`
 }
 
 // ParseRequest decodes and validates one host request. It reads at most
@@ -51,7 +56,10 @@ func ParseRequest(r io.Reader) (Request, error) {
 		return Request{}, errors.New("decode request: trailing JSON value")
 	}
 	if err := stdio.RequireProtocol(request.ProtocolVersion, sdk.ProtocolVersionV1Alpha1); err != nil {
-		return Request{}, err
+		return Request{}, fmt.Errorf("unsupported protocol_version: %w", sdk.ErrUnsupportedProtocol)
+	}
+	if err := request.TraceContext.Validate(); err != nil {
+		return Request{}, fmt.Errorf("invalid trace_context: %w", sdk.ErrInvalidRequest)
 	}
 	if err := validateRequestClaim(request.Claim); err != nil {
 		return Request{}, err
@@ -75,7 +83,7 @@ func validateRequestClaim(claim sdk.Claim) error {
 		}
 	}
 	if claim.CollectorKind != CollectorKind {
-		return fmt.Errorf("claim.collector_kind %q is not %q", claim.CollectorKind, CollectorKind)
+		return fmt.Errorf("claim.collector_kind must be %q", CollectorKind)
 	}
 	return nil
 }

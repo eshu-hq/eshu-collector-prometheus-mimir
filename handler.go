@@ -6,11 +6,12 @@ package collector
 import (
 	"context"
 	"errors"
-	"io"
+	"log/slog"
 	"strings"
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Handler runs one claim. The zero value is usable: it reads the process
@@ -28,8 +29,10 @@ type Handler struct {
 	NewClient ClientFactory
 	// Authorizer enforces producer grants; nil skips the lookup.
 	Authorizer GrantAuthorizer
-	// Log receives one bounded JSON diagnostic line per claim; nil discards it.
-	Log io.Writer
+	// Telemetry records bounded OTEL metrics and spans for this claim; nil disables recording.
+	Telemetry *Telemetry
+	// Logger receives bounded canonical JSON claim diagnostics; nil discards them.
+	Logger *slog.Logger
 }
 
 func (h Handler) now() time.Time {
@@ -50,7 +53,7 @@ func (h Handler) newClient(target TargetConfig) (EvidenceClient, error) {
 	if h.NewClient != nil {
 		return h.NewClient(target)
 	}
-	return NewHTTPClient(HTTPClientConfig{BaseURL: target.BaseURL, Now: h.Now})
+	return NewHTTPClient(HTTPClientConfig{BaseURL: target.BaseURL, Now: h.Now, Telemetry: h.Telemetry})
 }
 
 // Handle collects the metric target named by the claim and returns the SDK
@@ -59,12 +62,15 @@ func (h Handler) newClient(target TargetConfig) (EvidenceClient, error) {
 // the claim unchanged so the host's identity check passes.
 func (h Handler) Handle(ctx context.Context, request Request) sdk.Result {
 	started := h.now()
+	ctx, observeSpan := h.Telemetry.StartObserve(ctx)
+	defer observeSpan.End()
+
 	claim := request.Claim
 	if claim.CollectorKind != "" && claim.CollectorKind != CollectorKind {
-		return h.terminalResult(claim, started, FailureCollectorKind, "metric source cannot collect work items for another collector kind")
+		return h.failClaim(ctx, observeSpan, "", claim, started, FailureCollectorKind, true)
 	}
 	if strings.TrimSpace(claim.Scope.ID) == "" || strings.TrimSpace(claim.GenerationID) == "" {
-		return h.terminalResult(claim, started, FailureInvalidConfig, "claim scope and generation are required")
+		return h.failClaim(ctx, observeSpan, "", claim, started, FailureInvalidConfig, true)
 	}
 	settings, err := ParseSettings(request.Config, claim.Scope.ID, h.getenv)
 	if err != nil {
@@ -74,9 +80,9 @@ func (h Handler) Handle(ctx context.Context, request Request) sdk.Result {
 			class = cfgErr.FailureClass()
 		}
 		if errors.Is(err, ErrScopeNotConfigured) {
-			return h.retryableResult(claim, started, FailureStaleClaim, 0)
+			return h.failClaim(ctx, observeSpan, "", claim, started, FailureStaleClaim, false)
 		}
-		return h.terminalResult(claim, started, class, "invalid activation config")
+		return h.failClaim(ctx, observeSpan, "", claim, started, class, true)
 	}
 	var target *TargetConfig
 	for i := range settings.Targets {
@@ -86,27 +92,27 @@ func (h Handler) Handle(ctx context.Context, request Request) sdk.Result {
 		}
 	}
 	if target == nil {
-		return h.retryableResult(claim, started, FailureStaleClaim, 0)
+		return h.failClaim(ctx, observeSpan, "", claim, started, FailureStaleClaim, false)
 	}
+	h.Telemetry.SetSpanProvider(observeSpan, target.Provider)
 	if err := checkGrants(h.Authorizer, claim.Scope.ID, FactKinds()); err != nil {
-		return h.terminalResult(claim, started, FailureGrantDenied, "producer grant denies emission")
+		return h.failClaim(ctx, observeSpan, target.Provider, claim, started, FailureGrantDenied, true)
 	}
 	client, err := h.newClient(*target)
 	if err != nil {
-		return h.terminalResult(claim, started, FailureInvalidConfig, "invalid target client")
+		return h.failClaim(ctx, observeSpan, target.Provider, claim, started, FailureInvalidConfig, true)
 	}
 	collected, err := client.CollectObservedMetadata(ctx, *target)
+	h.recordCollectionCounters(ctx, target.Provider, collected)
 	if err != nil {
 		if ctx.Err() != nil {
-			return h.retryableResult(claim, started, FailureRetryable, latencyMillis(h.now().Sub(started)))
+			h.Telemetry.MarkSpanError(observeSpan, StatusClassCanceled)
+			latency := latencyMillis(h.now().Sub(started))
+			h.logClaimFailure(ctx, target.Provider, FailureRetryable, false, latency)
+			return h.failureResult(claim, started, FailureRetryable, false, latency)
 		}
 		failure := classifiedProviderFailure(err)
-		class := failure.FailureClass()
-		latency := latencyMillis(h.now().Sub(started))
-		if failure.TerminalFailure() {
-			return h.failureResult(claim, started, class, true, latency)
-		}
-		return h.failureResult(claim, started, class, false, latency)
+		return h.failClaim(ctx, observeSpan, target.Provider, claim, started, failure.FailureClass(), failure.TerminalFailure())
 	}
 	observedAt := collected.ObservedAt.UTC()
 	if observedAt.IsZero() {
@@ -124,16 +130,23 @@ func (h Handler) Handle(ctx context.Context, request Request) sdk.Result {
 	}
 	facts, err := buildFacts(envCtx, collected)
 	if err != nil {
-		return h.terminalResult(claim, started, FailureTerminal, "invalid provider evidence")
+		return h.failClaim(ctx, observeSpan, target.Provider, claim, started, FailureTerminal, true)
 	}
 	facts = dedupeFacts(facts)
+	h.recordFactsEmitted(ctx, target.Provider, facts)
 	latency := latencyMillis(h.now().Sub(started))
 	state := sdk.ResultComplete
 	statusClass := sdk.StatusComplete
+	metricStatus := StatusClassOK
+	logReason := ReasonClaimCompleted
 	if collected.Stats.Partial || collected.Stats.Truncated {
 		state = sdk.ResultPartial
 		statusClass = sdk.StatusWarning
+		metricStatus = StatusClassPartial
+		logReason = ReasonClaimPartial
 	}
+	h.Telemetry.MarkSpanOK(observeSpan, metricStatus)
+	h.logClaimSuccess(ctx, target.Provider, metricStatus, logReason, len(facts), len(collected.Warnings), latency)
 	statuses := []sdk.Status{
 		{
 			Class:           statusClass,
@@ -161,6 +174,88 @@ func (h Handler) Handle(ctx context.Context, request Request) sdk.Result {
 		Facts:    facts,
 		Statuses: statuses,
 	}
+}
+
+func (h Handler) failClaim(
+	ctx context.Context,
+	span trace.Span,
+	provider string,
+	claim sdk.Claim,
+	started time.Time,
+	class string,
+	terminal bool,
+) sdk.Result {
+	h.Telemetry.MarkSpanError(span, class)
+	latency := latencyMillis(h.now().Sub(started))
+	h.logClaimFailure(ctx, provider, class, terminal, latency)
+	return h.failureResult(claim, started, class, terminal, latency)
+}
+
+func (h Handler) recordCollectionCounters(ctx context.Context, provider string, collected CollectionResult) {
+	if h.Telemetry == nil {
+		return
+	}
+	if collected.Stats.RateLimits > 0 {
+		h.Telemetry.RecordRateLimited(ctx, provider, int64(collected.Stats.RateLimits))
+	}
+	if collected.Stats.Retries > 0 {
+		h.Telemetry.RecordRetries(ctx, provider, int64(collected.Stats.Retries))
+	}
+	if collected.Stats.Redactions > 0 {
+		h.Telemetry.RecordRedactions(ctx, provider, RedactionReasonMetadata, int64(collected.Stats.Redactions))
+	}
+	if collected.Source.TenantRedacted {
+		h.Telemetry.RecordRedactions(ctx, provider, RedactionReasonTenant, 1)
+	}
+	if collected.Stats.Stale > 0 {
+		h.Telemetry.RecordStale(ctx, provider, int64(collected.Stats.Stale))
+	}
+}
+
+func (h Handler) recordFactsEmitted(ctx context.Context, provider string, facts []sdk.Fact) {
+	if h.Telemetry == nil {
+		return
+	}
+	counts := make(map[string]int64, len(FactKinds()))
+	for _, fact := range facts {
+		counts[fact.Kind]++
+	}
+	for _, kind := range FactKinds() {
+		if count := counts[kind]; count > 0 {
+			h.Telemetry.RecordFactsEmitted(ctx, provider, kind, count)
+			delete(counts, kind)
+		}
+	}
+	for kind, count := range counts {
+		h.Telemetry.RecordFactsEmitted(ctx, provider, kind, count)
+	}
+}
+
+func (h Handler) logClaimSuccess(ctx context.Context, provider, statusClass, reason string, factCount, warningCount, latencyMS int) {
+	if h.Logger == nil {
+		return
+	}
+	h.Logger.InfoContext(metricContext(ctx), "collector claim finished",
+		slog.String(LabelReason, reason),
+		slog.String(LabelProvider, boundedProvider(provider)),
+		slog.String(LabelStatusClass, boundedStatusClass(statusClass)),
+		slog.Int("fact_count", factCount),
+		slog.Int("warning_count", warningCount),
+		slog.Int("source_latency_ms", latencyMS),
+	)
+}
+
+func (h Handler) logClaimFailure(ctx context.Context, provider, failureClass string, terminal bool, latencyMS int) {
+	if h.Logger == nil {
+		return
+	}
+	h.Logger.WarnContext(metricContext(ctx), "collector claim failed",
+		slog.String(LabelReason, ReasonClaimFailed),
+		slog.String(LabelProvider, boundedProvider(provider)),
+		slog.String(LabelStatusClass, boundedFailureClass(failureClass)),
+		slog.Bool("terminal", terminal),
+		slog.Int("source_latency_ms", latencyMS),
+	)
 }
 
 func buildFacts(ctx EnvelopeContext, result CollectionResult) ([]sdk.Fact, error) {
@@ -231,16 +326,6 @@ func dedupeFacts(facts []sdk.Fact) []sdk.Fact {
 		out = append(out, fact)
 	}
 	return out
-}
-
-func (h Handler) terminalResult(claim sdk.Claim, started time.Time, class string, _ string) sdk.Result {
-	latency := latencyMillis(h.now().Sub(started))
-	return h.failureResult(claim, started, class, true, latency)
-}
-
-func (h Handler) retryableResult(claim sdk.Claim, started time.Time, class string, _ int) sdk.Result {
-	latency := latencyMillis(h.now().Sub(started))
-	return h.failureResult(claim, started, class, false, latency)
 }
 
 func (h Handler) failureResult(claim sdk.Claim, started time.Time, class string, terminal bool, latency int) sdk.Result {
