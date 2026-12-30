@@ -12,7 +12,7 @@ A word on identity before you fill anything in. Scope and instance IDs are baked
 | `targets[].provider` | Required: `prometheus` or `mimir`. Prometheus reads `/api/v1/targets?state=active`; Mimir skips `/api/v1/targets` and runs allowlisted `/api/v1/label/{name}/values` discovery instead. |
 | `targets[].scope_id` | Required. The claim scope selects the target. Duplicate scope IDs fail, thankfully. |
 | `targets[].instance_id` | Required. Recorded as the fact source instance. |
-| `targets[].base_url` | Required. The provider API origin. |
+| `targets[].base_url` | Required. The provider API origin. Requires `https://` for all non-loopback hosts; `http://` is permitted only for loopback hosts (`localhost`, `127.0.0.0/8`, `::1`, e.g., local development or a loopback sidecar proxy). |
 | `targets[].path_prefix` | Optional, for providers mounted below a path. |
 | `targets[].token_env` | Optional. Names the environment variable holding the Bearer token. Leave it out for credential-free targets, and never inline a token in the file. |
 | `targets[].tenant_id` | Optional literal tenant ID. |

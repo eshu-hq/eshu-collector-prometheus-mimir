@@ -177,7 +177,7 @@ func TestParseSettingsAcceptsActivationEnvelope(t *testing.T) {
 	target := coverageTargetMap("prometheus-mimir:ops-qa")
 	target["instance_id"] = "ops-qa"
 	target["provider"] = "mimir"
-	target["base_url"] = "http://monitoring-mimir-gateway.monitoring.svc.cluster.local"
+	target["base_url"] = "https://monitoring-mimir-gateway.monitoring.svc.cluster.local"
 	target["path_prefix"] = "/prometheus"
 	target["resource_limit"] = 50
 	target["stale_after"] = "24h"
