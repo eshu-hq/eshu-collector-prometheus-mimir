@@ -24,7 +24,8 @@ func classifiedProviderFailure(err error) transport.ProviderFailure {
 		return transport.NewProviderFailure("prometheus_mimir", class, terminal, err).WithOperation(apiErr.FailureOperation())
 	}
 	return transport.ClassifyProviderFailure("prometheus_mimir", err, transport.StatusPolicy{
-		AuthDeniedClass: transport.FailureAuthDenied,
-		NotFoundClass:   transport.FailureTerminal,
+		AuthDeniedClass:   transport.FailureAuthDenied,
+		NotFoundClass:     transport.FailureTerminal,
+		TerminalRedirects: true,
 	}, transport.FailureRetryable)
 }
