@@ -140,7 +140,9 @@ func NewHTTPClient(config HTTPClientConfig) (HTTPClient, error) {
 	}
 	client := config.Client
 	if client == nil {
-		client = transport.DefaultHTTPClient(defaultHTTPTimeout)
+		// NoRedirect: a redirecting provider must not forward the
+		// Authorization or X-Scope-OrgID headers to another host.
+		client = transport.NoRedirectHTTPClient(defaultHTTPTimeout)
 	}
 	var clock *clockSource
 	if config.Now != nil {
