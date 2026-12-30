@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -138,6 +139,11 @@ func NewHTTPClient(config HTTPClientConfig) (HTTPClient, error) {
 	if err != nil {
 		return HTTPClient{}, err
 	}
+	// Credentials and tenant headers travel on requests, so cleartext HTTP is
+	// allowed only to a loopback host (a local test double or a sidecar proxy).
+	if base.Scheme == "http" && !isLoopbackHost(base.Hostname()) {
+		return HTTPClient{}, fmt.Errorf("metric base_url must use https unless the host is loopback")
+	}
 	client := config.Client
 	if client == nil {
 		// NoRedirect: a redirecting provider must not forward the
@@ -156,6 +162,14 @@ func (c HTTPClient) currentTime() time.Time {
 		return c.clock.now().UTC()
 	}
 	return time.Now().UTC()
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.ToLower(host) == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // CollectObservedMetadata fetches target, rule, active alert, label-discovery,

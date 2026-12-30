@@ -12,6 +12,10 @@ go run ./cmd/collector --sdk-stdio < request.example.json
 
 [request.example.json](../../request.example.json) is a sanitized example request; point its `base_url` at a real Prometheus or Mimir endpoint (and keep the claim scope matching the target's `scope_id`) to collect real facts.
 
+## Transport security (HTTPS rollout)
+
+`targets[].base_url` requires `https://` for all non-loopback hosts. Cleartext `http://` is permitted only for loopback hosts (`localhost`, `127.0.0.0/8`, `::1`), such as local development or a loopback TLS-terminating sidecar proxy. Before upgrading an existing deployment whose activation points at a non-loopback `http://` endpoint, switch `base_url` to `https://` (or route through a loopback sidecar proxy) so client construction does not fail closed.
+
 ## Authentication
 
 Provider credentials are environment references in the activation config, resolved at claim time and never logged, persisted, or emitted in facts:
@@ -75,7 +79,7 @@ Exact pins from `go.mod`, with no `replace` directives and no `go.work`. The fil
 
 | Module | Pin |
 | --- | --- |
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.5.0` |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.6.0` |
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` |
 | `github.com/eshu-hq/eshu-sdk/otel` | `v0.1.0` |
 | `github.com/eshu-hq/eshu-sdk/runtimecontract` | `v0.5.0` |
