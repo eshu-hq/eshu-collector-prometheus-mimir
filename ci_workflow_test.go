@@ -111,12 +111,12 @@ var callerJobs = []string{"changes", "lanes", "ci-complete"}
 // Dockerfile on every non-PR event and on PRs touching image inputs, Go, or
 // workflows (issue #11; the image-only skip matrix is in ci_image_lane_test.go).
 
-// wantUses is the single source of truth for the pinned reusable: the v2
+// wantUses is the single source of truth for the pinned reusable: the v3
 // merge commit whose body was verified out-of-band (fail-loud govulncheck,
 // schedule-gated gosec failure, inner timeouts). Tests that reason about
 // reusable behavior derive from this pin so a pin move fails them until
 // the new body is re-verified.
-const wantUses = "eshu-hq/.github/.github/workflows/go-collector-ci.yml@4d01ab90baf5dd77c21cc1ee6bdf701332613449"
+const wantUses = "eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055"
 
 var effectiveLanes = map[string]string{
 	"run-lint":               "${{ github.event_name != 'pull_request' || needs.changes.outputs.go == 'true' || needs.changes.outputs.misc == 'true' || needs.changes.outputs.workflows == 'true' }}",
@@ -134,7 +134,7 @@ var effectiveLanes = map[string]string{
 
 // TestCIWorkflowKeepsFrozenJobNames keeps the org lane contract across the
 // reusable move (#15): the caller holds exactly its three jobs, the lanes
-// job calls the pinned v2 reusable, and every effective lane stays gated.
+// job calls the pinned v3 reusable, and every effective lane stays gated.
 func TestCIWorkflowKeepsFrozenJobNames(t *testing.T) {
 	t.Parallel()
 
@@ -159,7 +159,7 @@ func TestCIWorkflowKeepsFrozenJobNames(t *testing.T) {
 		t.Fatal("ci.yml has no lanes job")
 	}
 	if lanes.Uses != wantUses {
-		t.Errorf("lanes uses %q, want the pinned v2 reusable %q", lanes.Uses, wantUses)
+		t.Errorf("lanes uses %q, want the pinned v3 reusable %q", lanes.Uses, wantUses)
 	}
 	for input, want := range effectiveLanes {
 		val, ok := lanes.With[input]
@@ -187,11 +187,12 @@ func TestCIWorkflowKeepsFrozenJobNames(t *testing.T) {
 // the workflow schema forbids timeout-minutes there, and each inner lane
 // carries its own timeout, which bounds the call. Inner timeouts were
 // verified out-of-band, not by this suite: direct fetch of the pinned
-// reusable (go-collector-ci.yml at 4d01ab90, 2026-10-29; the pin
-// rev-parses to the v2 tag) shows timeout-minutes on lint:141, test:174,
-// race:190, shell:217, image:229, boundary:246, govulncheck:259,
-// gosec:274, actionlint:311, ci-complete:329. If the pin moves, re-verify
-// before trusting this comment.
+// reusable (go-collector-ci.yml at 84ec5427, 2026-12-30; the pin
+// rev-parses to the v3 tag) shows timeout-minutes on lint:301 (15),
+// test:342 (10), race:423 (25), shell:532 (5), image:546 (15),
+// boundary:565 (10), govulncheck:582 (10), gosec:604 (30),
+// actionlint:683 (5), docs-check:702 (5), ci-complete:1404 (5). If the
+// pin moves, re-verify before trusting this comment.
 func TestCIWorkflowSetsJobTimeouts(t *testing.T) {
 	t.Parallel()
 
@@ -422,8 +423,8 @@ func scanFailureProblems(gate string, scheduleFails bool) []string {
 // TestGovulncheckFailsLoudOnSchedule keeps the govulncheck promise: dep, Go,
 // and workflow changes scan (a Go-only change can newly reach a vulnerable
 // symbol), scheduled runs always scan, and the reusable scan fails loud by
-// construction (go-collector-ci.yml at 4d01ab90 runs
-// `govulncheck -scan package ./...` with no `|| true`, lines 256-268;
+// construction (go-collector-ci.yml at 84ec5427 runs
+// `govulncheck -scan package ./...` with no `|| true`, line 595;
 // no quieting input exists).
 func TestGovulncheckFailsLoudOnSchedule(t *testing.T) {
 	t.Parallel()
@@ -436,7 +437,7 @@ func TestGovulncheckFailsLoudOnSchedule(t *testing.T) {
 	gate := fmt.Sprint(lanes.With["run-govulncheck"])
 	// scheduleFails is derived, not assumed: it holds only while the
 	// caller points at the out-of-band-verified pin (fail-loud body read
-	// on 2026-10-29; the pin rev-parses to the v2 tag). A pin move flips
+	// on 2026-12-30; the pin rev-parses to the v3 tag). A pin move flips
 	// this to false and fails the test until the new body is re-verified.
 	scheduleFails := lanes.Uses == wantUses
 	if problems := scanFailureProblems(gate, scheduleFails); len(problems) > 0 {
@@ -456,9 +457,9 @@ func TestGovulncheckFailsLoudOnSchedule(t *testing.T) {
 // TestGosecFailsLoudOnSchedule keeps the gosec promise: Go and workflow
 // changes scan, scheduled runs with findings fail red via the
 // gosec-fail-on-findings schedule gate, and PR runs stay advisory green.
-// Verified against the pinned reusable (go-collector-ci.yml at 4d01ab90):
+// Verified against the pinned reusable (go-collector-ci.yml at 84ec5427):
 // the lane fails only under `if: inputs.gosec-fail-on-findings`
-// (lines 295-299), and the caller passes the schedule-only expression,
+// (line 644), and the caller passes the schedule-only expression,
 // so PR runs cannot fail while scheduled findings fail red.
 func TestGosecFailsLoudOnSchedule(t *testing.T) {
 	t.Parallel()
