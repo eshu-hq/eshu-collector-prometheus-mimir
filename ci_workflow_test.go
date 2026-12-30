@@ -128,6 +128,7 @@ var effectiveLanes = map[string]string{
 	"run-govulncheck":        "${{ github.event_name != 'pull_request' || needs.changes.outputs.go == 'true' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true' }}",
 	"run-gosec":              "${{ github.event_name != 'pull_request' || needs.changes.outputs.go == 'true' || needs.changes.outputs.workflows == 'true' }}",
 	"run-actionlint":         "${{ github.event_name != 'pull_request' || needs.changes.outputs.workflows == 'true' }}",
+	"run-docs-check":         "true",
 	"boundary-command":       "go test -count=1 -run TestImportBoundaryRejectsCoreAndCrossCollectorImports .",
 	"gosec-fail-on-findings": "${{ github.event_name == 'schedule' }}",
 }

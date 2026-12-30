@@ -2,9 +2,10 @@
 #
 # Stable job names (org contract; only ci-complete is ever required in a
 # ruleset): changes, lanes (reusable lane bodies), ci-complete. The
-# effective lane set inside `lanes` is lint, test, race, shell, boundary,
-# govulncheck, gosec, actionlint, docs-check — identical names to the retired inline
-# lanes, so no required context churns.
+# effective lane set inside `lanes` is lint, test, race, shell, image,
+# boundary, govulncheck, gosec, actionlint, docs-check (v3 preserves all
+# retired inline lane names and adds unconditional docs-check, so no required
+# context churns).
 #
 # The image lane builds the shipped Dockerfile (no push) on every non-PR
 # event and on PRs that touch image inputs, Go, or workflows (issue #11);
@@ -205,6 +206,7 @@ jobs:
       # advisory green.
       gosec-fail-on-findings: ${{ github.event_name == 'schedule' }}
       run-actionlint: ${{ github.event_name != 'pull_request' || needs.changes.outputs.workflows == 'true' }}
+      run-docs-check: true
 
   ci-complete:
     needs: [changes, lanes]
