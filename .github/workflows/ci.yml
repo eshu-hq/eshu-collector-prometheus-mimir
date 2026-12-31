@@ -3,12 +3,13 @@
 # Stable job names (org contract; only ci-complete is ever required in a
 # ruleset): changes, lanes (reusable lane bodies), ci-complete. The
 # effective lane set inside `lanes` is lint, test, race, shell, image,
-# boundary, govulncheck, gosec, actionlint, docs-check (v3 preserves all
-# retired inline lane names and adds unconditional docs-check, so no required
+# boundary, conformance, govulncheck, gosec, actionlint, docs-check,
+# public-hygiene (v3 preserves all retired inline lane names and adds
+# conformance, docs-check, and default-on public-hygiene, so no required
 # context churns).
 #
 # The image lane builds the shipped Dockerfile (no push) on every non-PR
-# event and on PRs that touch image inputs, Go, or workflows (issue #11);
+# event and on PRs that touch image inputs, Go, or workflows;
 # an image-only PR runs that lane and nothing else. Publishing stays in
 # image-publish.yml. The manifest's
 # all-zero placeholder digest is dispositioned by TestPlaceholderImageGate,
@@ -16,12 +17,12 @@
 # real digest would belong to an older build; the release workflow stamps
 # the deployed digest when it lands.
 #
-# Lane bodies run from the pinned eshu-hq/.github reusable (issue #15):
-# eshu-hq/.github/.github/workflows/go-collector-ci.yml@v3. v3 grows every
-# input this repo waited on — path gates for govulncheck/gosec, package-mode
-# govulncheck (Go 1.26 SSA-safe), a never-blocking gosec with findings in
-# the artifact, an actionlint lane, and a docs-check lane. Pinned to the v3 merge commit the
-# selftest callers proved green, never the tag.
+# Lane bodies run from the pinned eshu-hq/.github reusable:
+# eshu-hq/.github/.github/workflows/go-collector-ci.yml@v3. v3 provides path
+# gates for govulncheck/gosec/conformance, package-mode govulncheck
+# (Go 1.26 SSA-safe), a never-blocking gosec with findings in the artifact,
+# an actionlint lane, a docs-check lane, and a default-on public-hygiene
+# lane. Pinned to a verified v3 commit SHA, never a mutable tag.
 #
 # Accepted deltas of the move (documented, not silent):
 # - gosec SARIF no longer uploads to the Security tab (reusable design: fork
@@ -132,11 +133,10 @@ jobs:
             workflows:
               - '.github/workflows/**'
             misc:
-              # Default required by the epic: anything not classified above
-              # runs the full Go lanes. Docs-only must keep skipping, so the
-              # docs skip set stays negated here; every classified pattern is
-              # negated too so narrow lanes (fixtures/shell) keep their
-              # shape. Proven by the docs-only / fixture-only skip proofs.
+              # Fail-closed default: anything not classified above runs the
+              # full Go lanes. Docs-only must keep skipping, so the docs skip
+              # set stays negated here; every classified pattern is negated too
+              # so narrow lanes (fixtures/shell) keep their shape.
               - '**'
               - '!**/*.md'
               - '!LICENSE'
@@ -160,7 +160,7 @@ jobs:
     needs: [changes]
     # No timeout-minutes: the schema forbids it on reusable-call jobs. Each
     # inner lane carries its own timeout, which bounds this job.
-    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055 # v3
+    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@343f038577d14aee2ea588ee4b85827cc0467a9c # v3
     with:
       module: prometheus-mimir
       go-version-file: go.mod
@@ -182,8 +182,8 @@ jobs:
       run-test: ${{ github.event_name != 'pull_request' || needs.changes.outputs.go == 'true' || needs.changes.outputs.fixtures == 'true' || needs.changes.outputs.misc == 'true' || needs.changes.outputs.workflows == 'true' }}
       run-race: ${{ github.event_name != 'pull_request' || needs.changes.outputs.go == 'true' || needs.changes.outputs.misc == 'true' || needs.changes.outputs.workflows == 'true' }}
       run-shell: ${{ github.event_name != 'pull_request' || needs.changes.outputs.shell == 'true' }}
-      # Build-only proof of the shipped Dockerfile (issue #11). Push-side
-      # publishing lives in image-publish.yml.
+      # Build-only proof of the shipped Dockerfile. Push-side publishing
+      # lives in image-publish.yml.
       run-image: ${{ github.event_name != 'pull_request' || needs.changes.outputs.image == 'true' || needs.changes.outputs.go == 'true' || needs.changes.outputs.workflows == 'true' }}
       image-tag: eshu-collector-prometheus-mimir:ci
       image-context: .
@@ -198,6 +198,8 @@ jobs:
         [ "$from_pinned" -eq "$from_total" ]
       run-boundary: ${{ github.event_name != 'pull_request' || needs.changes.outputs.go == 'true' || needs.changes.outputs.misc == 'true' || needs.changes.outputs.workflows == 'true' }}
       boundary-command: go test -count=1 -run TestImportBoundaryRejectsCoreAndCrossCollectorImports .
+      run-conformance: ${{ github.event_name != 'pull_request' || needs.changes.outputs.go == 'true' || needs.changes.outputs.fixtures == 'true' || needs.changes.outputs.misc == 'true' || needs.changes.outputs.workflows == 'true' }}
+      conformance-command: 'go test ./... -run TestProducerFixtureConformance -count=1'
       # A Go-only change can newly reach a vulnerable symbol in an already
       # present dependency, so Go PRs scan too.
       run-govulncheck: ${{ github.event_name != 'pull_request' || needs.changes.outputs.go == 'true' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true' }}
