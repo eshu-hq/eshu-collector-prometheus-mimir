@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/eshu-hq/eshu-sdk/collector/stdio"
 )
 
 const (
@@ -67,7 +69,7 @@ func ParseSettings(raw map[string]any, claimScopeID string, getenv func(string) 
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&decoded); err != nil {
-		return Settings{}, ConfigError{msg: "decode prometheus/mimir collector config: " + decodeReason(err), err: err}
+		return Settings{}, ConfigError{msg: "decode prometheus/mimir collector config: " + stdio.DecodeReason(err), err: err}
 	}
 	if len(decoded.Targets) == 0 {
 		return Settings{}, configErrorf("prometheus/mimir collector requires at least one target")
@@ -317,7 +319,7 @@ func configErrorf(format string, args ...any) error {
 // *json.SyntaxError or *json.UnmarshalTypeError without the message quoting
 // input.
 func decodeFailure(prefix string, err error) error {
-	return redactedError{msg: prefix + ": " + decodeReason(err), err: err}
+	return redactedError{msg: prefix + ": " + stdio.DecodeReason(err), err: err}
 }
 
 // redactedError carries a message that never quotes untrusted input and keeps
@@ -332,15 +334,3 @@ func (e redactedError) Error() string { return e.msg }
 
 // Unwrap returns the underlying cause.
 func (e redactedError) Unwrap() error { return e.err }
-
-func decodeReason(err error) string {
-	var typeErr *json.UnmarshalTypeError
-	switch {
-	case errors.As(err, &typeErr):
-		return "field " + typeErr.Field + " has the wrong type"
-	case strings.HasPrefix(err.Error(), "json: unknown field"):
-		return "unknown field"
-	default:
-		return "invalid JSON"
-	}
-}
