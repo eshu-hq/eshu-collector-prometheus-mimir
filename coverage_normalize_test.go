@@ -107,26 +107,42 @@ func TestValidateEnvelopeContextRejectsEachBlank(t *testing.T) {
 	}
 }
 
-// TestSanitizeURLShapes pins the credential-stripping contract: userinfo,
-// sensitive query keys, and fragments go; ordinary parameters stay.
+// TestSanitizeURLShapes pins the SourceRef.URI credential-stripping contract
+// backed by urlredact.SanitizeURL: userinfo, sensitive query keys, and
+// fragments go; ordinary parameters stay; non-hierarchical userinfo fails
+// closed.
 func TestSanitizeURLShapes(t *testing.T) {
 	t.Parallel()
 
-	if got := sanitizeURL(""); got != "" {
-		t.Errorf("sanitizeURL(blank) = %q, want empty", got)
+	emitURI := func(raw string) string {
+		t.Helper()
+		ctx := coverageEnvelopeContext()
+		ctx.SourceURI = raw
+		fact, err := newSourceInstanceFact(ctx, SourceInstance{}, CollectionStats{})
+		if err != nil {
+			t.Fatalf("newSourceInstanceFact(%q) error = %v", raw, err)
+		}
+		return fact.SourceRef.URI
 	}
-	if got := sanitizeURL("/api/v1/targets"); got != "" {
-		t.Errorf("sanitizeURL(relative) = %q, want empty", got)
+
+	if got := emitURI(""); got != "" {
+		t.Errorf("SourceRef.URI(blank) = %q, want empty", got)
 	}
-	got := sanitizeURL("https://user:pass@metrics:9090/api?token=secret&job=node#frag")
+	if got := emitURI("user:pass@metrics:9090/api"); got != "" {
+		t.Errorf("SourceRef.URI(non-hierarchical userinfo) = %q, want empty", got)
+	}
+	if got := emitURI("/api/v1/targets#frag"); got != "/api/v1/targets" {
+		t.Errorf("SourceRef.URI(relative) = %q, want fragment stripped", got)
+	}
+	got := emitURI("https://user:pass@metrics:9090/api?token=secret&job=node#frag")
 	if strings.Contains(got, "user") || strings.Contains(got, "secret") || strings.Contains(got, "frag") {
-		t.Errorf("sanitizeURL() = %q, must drop credentials, secrets, and fragments", got)
+		t.Errorf("SourceRef.URI() = %q, must drop credentials, secrets, and fragments", got)
 	}
 	if !strings.Contains(got, "job=node") {
-		t.Errorf("sanitizeURL() = %q, want the ordinary parameter kept", got)
+		t.Errorf("SourceRef.URI() = %q, want the ordinary parameter kept", got)
 	}
 	if !strings.HasPrefix(got, "https://metrics:9090/api") {
-		t.Errorf("sanitizeURL() = %q, want scheme, host, and path kept", got)
+		t.Errorf("SourceRef.URI() = %q, want scheme, host, and path kept", got)
 	}
 }
 

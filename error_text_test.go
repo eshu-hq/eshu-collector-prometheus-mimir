@@ -4,6 +4,7 @@
 package collector
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -31,41 +32,63 @@ func TestProviderAPIErrorText(t *testing.T) {
 	}
 }
 
-// TestDecodeReasonNamesTheConfigFault pins the config error vocabulary:
-// wrong-type fields and unknown fields name the fault class without quoting
-// the input.
+// TestDecodeReasonNamesTheConfigFault pins the config and request decode error
+// vocabulary: wrong-type fields, unknown fields, and raw errors map to closed
+// SDK DecodeReason strings without leaking field names or raw error text.
 func TestDecodeReasonNamesTheConfigFault(t *testing.T) {
 	t.Parallel()
 
-	if _, err := ParseSettings(map[string]any{"targets": "nope"}, "", nil); err == nil {
+	if _, err := ParseSettings(map[string]any{"targets": "CANARY_WRONG_TYPE"}, "", nil); err == nil {
 		t.Fatal("ParseSettings(wrong-type targets) error = nil, want a failure")
-	} else if !strings.Contains(err.Error(), "wrong type") {
-		t.Fatalf("ParseSettings error = %q, want the wrong-type reason", err)
+	} else {
+		const want = "decode prometheus/mimir collector config: field has the wrong type"
+		if err.Error() != want {
+			t.Fatalf("ParseSettings error = %q, want %q", err.Error(), want)
+		}
+		if strings.Contains(err.Error(), "targets") || strings.Contains(err.Error(), "CANARY_WRONG_TYPE") {
+			t.Fatalf("ParseSettings error = %q leaked field name or value", err.Error())
+		}
 	}
-	if _, err := ParseSettings(map[string]any{"targets": []any{}, "bogus": true}, "", nil); err == nil {
+	if _, err := ParseSettings(map[string]any{"targets": []any{}, "canary_bogus": true}, "", nil); err == nil {
 		t.Fatal("ParseSettings(unknown field) error = nil, want a failure")
-	} else if !strings.Contains(err.Error(), "unknown field") {
-		t.Fatalf("ParseSettings error = %q, want the unknown-field reason", err)
+	} else {
+		const want = "decode prometheus/mimir collector config: unknown field"
+		if err.Error() != want {
+			t.Fatalf("ParseSettings error = %q, want %q", err.Error(), want)
+		}
+		if strings.Contains(err.Error(), "canary_bogus") {
+			t.Fatalf("ParseSettings error = %q leaked unknown field name", err.Error())
+		}
 	}
-	if got := decodeReason(errors.New("boom")); got != "invalid JSON" {
-		t.Fatalf("decodeReason = %q, want the fallback", got)
+	typeErr := &json.UnmarshalTypeError{Value: "string", Field: "CANARY_FIELD_NAME"}
+	if got := decodeFailure("decode request", typeErr); got.Error() != "decode request: field has the wrong type" || strings.Contains(got.Error(), "CANARY_FIELD_NAME") {
+		t.Fatalf("decodeFailure(UnmarshalTypeError) = %q, want closed-set type reason", got.Error())
+	}
+	if got := decodeFailure("decode request", errors.New("CANARY_RAW_BOOM")); got.Error() != "decode request: malformed JSON" || strings.Contains(got.Error(), "CANARY_RAW_BOOM") {
+		t.Fatalf("decodeFailure(raw error) = %q, want closed-set malformed JSON reason", got.Error())
 	}
 }
 
-// TestSensitiveQueryKeyMatchesCredentialNames pins the redaction vocabulary:
-// known credential parameter names redact, ordinary names do not.
-func TestSensitiveQueryKeyMatchesCredentialNames(t *testing.T) {
+// TestSourceRefURIRedactsSensitiveQueryKeys pins the SDK urlredact.SanitizeURL
+// integration on emitted fact SourceRef URIs: userinfo, sensitive query keys,
+// and fragments drop while ordinary query parameters survive.
+func TestSourceRefURIRedactsSensitiveQueryKeys(t *testing.T) {
 	t.Parallel()
 
-	for _, key := range []string{"token", " Token ", "API_KEY", "password", "secret", "auth"} {
-		if !sensitiveQueryKey(key) {
-			t.Errorf("sensitiveQueryKey(%q) = false, want true", key)
+	ctx := coverageEnvelopeContext()
+	ctx.SourceURI = "https://user:pass@metrics:9090/api?token=s1&API_KEY=s2&password=s3&secret=s4&auth=s5&x-amz-signature=s6&job=node#frag"
+	fact, err := newSourceInstanceFact(ctx, SourceInstance{}, CollectionStats{})
+	if err != nil {
+		t.Fatalf("newSourceInstanceFact() error = %v", err)
+	}
+	got := fact.SourceRef.URI
+	for _, leaked := range []string{"user", "pass", "s1", "s2", "s3", "s4", "s5", "s6", "frag"} {
+		if strings.Contains(got, leaked) {
+			t.Errorf("SourceRef.URI = %q leaked %q", got, leaked)
 		}
 	}
-	for _, key := range []string{"job", "instance", "", "totals"} {
-		if sensitiveQueryKey(key) {
-			t.Errorf("sensitiveQueryKey(%q) = true, want false", key)
-		}
+	if got != "https://metrics:9090/api?job=node" {
+		t.Errorf("SourceRef.URI = %q, want %q", got, "https://metrics:9090/api?job=node")
 	}
 }
 
