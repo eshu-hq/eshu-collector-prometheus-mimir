@@ -5,12 +5,12 @@ package collector
 
 import (
 	"fmt"
-	"net/url"
 	"sort"
 	"strings"
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/urlredact"
 	"github.com/eshu-hq/eshu-sdk/factschema"
 	"github.com/eshu-hq/eshu-sdk/factschema/identity"
 	observabilityv1 "github.com/eshu-hq/eshu-sdk/factschema/observability/v1"
@@ -325,7 +325,7 @@ func observabilityFact(
 			ScopeID:      ctx.ScopeID,
 			GenerationID: ctx.GenerationID,
 			FactKey:      stableKey,
-			URI:          sanitizeURL(ctx.SourceURI),
+			URI:          urlredact.SanitizeURL(ctx.SourceURI),
 			RecordID:     strings.TrimSpace(recordID),
 		},
 		Payload:    payload,
@@ -356,39 +356,6 @@ func redactionsFor(payload map[string]any) []sdk.Redaction {
 		redactions = append(redactions, sdk.Redaction{Field: field, Reason: RedactionVersion})
 	}
 	return redactions
-}
-
-// sanitizeURL drops credentials, sensitive query keys, and fragments. A value
-// that is not an absolute URL sanitizes to the empty string.
-func sanitizeURL(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return ""
-	}
-	parsed, err := url.Parse(trimmed)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return ""
-	}
-	parsed.User = nil
-	query := parsed.Query()
-	for key := range query {
-		if sensitiveQueryKey(key) {
-			query.Del(key)
-		}
-	}
-	parsed.RawQuery = query.Encode()
-	parsed.Fragment = ""
-	return parsed.String()
-}
-
-func sensitiveQueryKey(key string) bool {
-	switch strings.ToLower(strings.TrimSpace(key)) {
-	case "access_token", "api_key", "apikey", "auth", "authorization", "jwt",
-		"key", "password", "passwd", "secret", "sig", "signature", "token":
-		return true
-	default:
-		return false
-	}
 }
 
 func validateEnvelopeContext(ctx EnvelopeContext) error {
