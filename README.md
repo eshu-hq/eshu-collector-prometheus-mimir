@@ -19,7 +19,7 @@ Put it back down if you want arbitrary metric series, ad-hoc PromQL, or a replac
 
 ## Local quickstart
 
-[request.example.json](request.example.json) is a sanitized host request with placeholder values. Replace `base_url` in its `config.targets` entry (and the claim scope to match) with your Prometheus or Mimir endpoint, then run:
+[request.example.json](request.example.json) is a sanitized host request with placeholder values. Replace `base_url` in its `config.targets` entry (and the claim scope to match) with your Prometheus or Mimir endpoint (`https://` is required for non-loopback hosts; `http://` is permitted only on loopback), then run:
 
 ```bash
 go run ./cmd/collector --sdk-stdio < request.example.json
@@ -77,7 +77,13 @@ If a fact kind ever changes, the manifest and [docs/architecture/README.md](docs
 
 ## Developing
 
-Run `make ci` before you push. [docs/guides/operations.md](docs/guides/operations.md) has the full rundown near the end.
+Run `make ci` before you push, and run the offline producer-fixture conformance check directly with:
+
+```bash
+go test ./... -run TestProducerFixtureConformance -count=1
+```
+
+[docs/guides/operations.md](docs/guides/operations.md) has the full local test, lint, and image build rundown near the end.
 
 ## Contributing, security, license
 

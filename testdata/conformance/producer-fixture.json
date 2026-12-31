@@ -1,0 +1,550 @@
+{
+  "claim": {
+    "attempt": 1,
+    "collector_kind": "prometheus_mimir",
+    "component_id": "dev.eshu.collector.prometheus-mimir",
+    "config_handle": "conformance-config",
+    "deadline": "2026-10-01T13:00:00Z",
+    "fencing_token": "fence-1",
+    "generation_id": "canonical-generation-9e29523c250e8cde",
+    "instance_id": "collector-prometheus-conformance",
+    "scope": {
+      "id": "prometheus:conformance:prod",
+      "kind": "metric_source"
+    },
+    "source_run_id": "conformance-run-1",
+    "source_system": "prometheus_mimir",
+    "work_item_id": "conformance-work-1"
+  },
+  "facts": [
+    {
+      "kind": "observability.active_alert",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "active_at": "2026-10-01T11:50:00Z",
+        "alert_redacted": true,
+        "alert_uid": "sha256:8cff42d8a6c9b4b768dbceb967f9c9bf8010695a8e43ba76e7f1cb08e01c5c3a",
+        "annotations": {
+          "runbook_url": "https://runbooks.example.test/checkout",
+          "summary": "Checkout 5xx error rate above 5%"
+        },
+        "collector_instance_id": "collector-prometheus-conformance",
+        "fingerprint": "sha256:8cff42d8a6c9b4b768dbceb967f9c9bf8010695a8e43ba76e7f1cb08e01c5c3a",
+        "freshness_state": "current",
+        "generation_id": "prometheus-mimir:conformance:1",
+        "group_name": "payments.alerts",
+        "labels": {
+          "namespace": "payments",
+          "service": "checkout",
+          "severity": "critical",
+          "team": "core-payments"
+        },
+        "observed_at": "2026-10-01T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "prometheus",
+          "scope_id": "prometheus:conformance:prod",
+          "source_instance_id": "prometheus-conformance"
+        },
+        "provider": "prometheus",
+        "redaction_state": "applied",
+        "redaction_version": "observability-live-prometheus-mimir-v1",
+        "resource_class": "alert",
+        "rule_name": "CheckoutHighErrorRate",
+        "rule_uid": "payments.alerts:CheckoutHighErrorRate",
+        "sanitized_generator_url": "https://prometheus.example.test/graph",
+        "scope_id": "prometheus:conformance:prod",
+        "severity": "critical",
+        "source_class": "observed",
+        "source_instance_id": "prometheus-conformance",
+        "source_kind": "prometheus",
+        "state": "firing",
+        "value": "1.25e-01"
+      },
+      "redactions": [
+        {
+          "field": "alert_redacted",
+          "reason": "observability-live-prometheus-mimir-v1"
+        }
+      ],
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.active_alert:prometheus-mimir:conformance:1:17aa7877e12ef7c2a81c1ef7b50dd8dc61738464f920daa6d33348682f4dac31",
+        "generation_id": "canonical-generation-9e29523c250e8cde",
+        "record_id": "sha256:8cff42d8a6c9b4b768dbceb967f9c9bf8010695a8e43ba76e7f1cb08e01c5c3a",
+        "scope_id": "prometheus:conformance:prod",
+        "source_system": "prometheus_mimir",
+        "uri": "https://prometheus.example.test"
+      },
+      "stable_key": "observability.active_alert:prometheus-mimir:conformance:1:17aa7877e12ef7c2a81c1ef7b50dd8dc61738464f920daa6d33348682f4dac31"
+    },
+    {
+      "kind": "observability.coverage_warning",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "collector-prometheus-conformance",
+        "freshness_state": "stale",
+        "generation_id": "prometheus-mimir:conformance:1",
+        "observed_at": "2026-10-01T12:00:00Z",
+        "outcome": "stale",
+        "provenance": {
+          "provider": "prometheus",
+          "scope_id": "prometheus:conformance:prod",
+          "source_instance_id": "prometheus-conformance"
+        },
+        "provider": "prometheus",
+        "provider_object_uid": "sha256:308be00cb9b7204ec719d599475c681e39417171c234e297267f700ab18dc58d",
+        "redaction_state": "none",
+        "redaction_version": "observability-live-prometheus-mimir-v1",
+        "resource_class": "target",
+        "scope_id": "prometheus:conformance:prod",
+        "source_class": "observed",
+        "source_instance_id": "prometheus-conformance",
+        "source_kind": "prometheus",
+        "warning_kind": "stale"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.coverage_warning:prometheus-mimir:conformance:1:cd9c6e31203dcf8957e5baa17501261726d53dd8553a7d3dc3ee03e1c01bb091",
+        "generation_id": "canonical-generation-9e29523c250e8cde",
+        "record_id": "sha256:308be00cb9b7204ec719d599475c681e39417171c234e297267f700ab18dc58d",
+        "scope_id": "prometheus:conformance:prod",
+        "source_system": "prometheus_mimir",
+        "uri": "https://prometheus.example.test"
+      },
+      "stable_key": "observability.coverage_warning:prometheus-mimir:conformance:1:cd9c6e31203dcf8957e5baa17501261726d53dd8553a7d3dc3ee03e1c01bb091"
+    },
+    {
+      "kind": "observability.observed_rule",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "collector-prometheus-conformance",
+        "declared_match_state": "not_compared",
+        "drift_candidate_reason": "manual_provider_resource",
+        "expression": "sum by (job, namespace) (rate(http_requests_total{namespace=\"payments\"}[5m]))",
+        "file": "/etc/prometheus/rules/recording.yaml",
+        "freshness_state": "current",
+        "generation_id": "prometheus-mimir:conformance:1",
+        "group_name": "payments.recording",
+        "health": "ok",
+        "label_keys": [
+          "namespace",
+          "service"
+        ],
+        "labels": {
+          "namespace": "payments",
+          "service": "checkout"
+        },
+        "last_evaluation_at": "2026-10-01T11:55:00Z",
+        "manually_created": true,
+        "namespace": "payments",
+        "observed_at": "2026-10-01T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "prometheus",
+          "scope_id": "prometheus:conformance:prod",
+          "source_instance_id": "prometheus-conformance"
+        },
+        "provider": "prometheus",
+        "provider_object_uid": "payments.recording:job:http_requests:rate5m",
+        "query_fingerprint": "sha256:541e2130d8fd55a3f5f711e97bc697444474da37c00d2bd308a79e64da6e9bdc",
+        "redaction_state": "applied",
+        "redaction_version": "observability-live-prometheus-mimir-v1",
+        "referenced_labels": [
+          {
+            "name": "namespace",
+            "values": [
+              "payments"
+            ]
+          }
+        ],
+        "referenced_metrics": [
+          "http_requests_total"
+        ],
+        "resource_class": "rule",
+        "rule_group": "payments.recording",
+        "rule_name": "job:http_requests:rate5m",
+        "rule_type": "recording",
+        "scope_id": "prometheus:conformance:prod",
+        "source_class": "observed",
+        "source_instance_id": "prometheus-conformance",
+        "source_kind": "prometheus",
+        "title": "job:http_requests:rate5m"
+      },
+      "redactions": [
+        {
+          "field": "query_fingerprint",
+          "reason": "observability-live-prometheus-mimir-v1"
+        }
+      ],
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.observed_rule:prometheus-mimir:conformance:1:0f6317c53691af8c9a7a6a211f959352e28666f7fc032f0906384396601c1b94",
+        "generation_id": "canonical-generation-9e29523c250e8cde",
+        "record_id": "payments.recording:job:http_requests:rate5m",
+        "scope_id": "prometheus:conformance:prod",
+        "source_system": "prometheus_mimir",
+        "uri": "https://prometheus.example.test"
+      },
+      "stable_key": "observability.observed_rule:prometheus-mimir:conformance:1:0f6317c53691af8c9a7a6a211f959352e28666f7fc032f0906384396601c1b94"
+    },
+    {
+      "kind": "observability.observed_rule",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "active_alert_count": 1,
+        "annotation_keys": [
+          "private_notes",
+          "runbook_url",
+          "summary"
+        ],
+        "annotations": {
+          "runbook_url": "https://runbooks.example.test/checkout",
+          "summary": "Checkout 5xx error rate above 5%"
+        },
+        "collector_instance_id": "collector-prometheus-conformance",
+        "declared_match_state": "matched_declared",
+        "expression": "sum by (service, namespace) (rate(http_requests_total{service=\"checkout\", namespace=\"payments\", code=~\"5..\", user_email=\"<redacted>\"}[5m])) > 0.05",
+        "file": "/etc/prometheus/rules/payments.yaml",
+        "for": "5m",
+        "freshness_state": "current",
+        "generation_id": "prometheus-mimir:conformance:1",
+        "group_name": "payments.alerts",
+        "health": "ok",
+        "label_keys": [
+          "component",
+          "customer_email",
+          "env",
+          "namespace",
+          "service",
+          "severity",
+          "team"
+        ],
+        "labels": {
+          "component": "api",
+          "env": "prod",
+          "namespace": "payments",
+          "service": "checkout",
+          "severity": "critical",
+          "team": "core-payments"
+        },
+        "last_evaluation_at": "2026-10-01T11:55:00Z",
+        "namespace": "payments",
+        "observed_at": "2026-10-01T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "prometheus",
+          "scope_id": "prometheus:conformance:prod",
+          "source_instance_id": "prometheus-conformance"
+        },
+        "provider": "prometheus",
+        "provider_object_uid": "payments.alerts:CheckoutHighErrorRate",
+        "query_fingerprint": "sha256:943ed9abc3e592b70d965d51a30c2d1965a685bf06f507767a61fcaeae288318",
+        "query_redacted": true,
+        "redaction_state": "applied",
+        "redaction_version": "observability-live-prometheus-mimir-v1",
+        "referenced_labels": [
+          {
+            "name": "namespace",
+            "values": [
+              "payments"
+            ]
+          },
+          {
+            "name": "service",
+            "values": [
+              "checkout"
+            ]
+          }
+        ],
+        "referenced_metrics": [
+          "http_requests_total"
+        ],
+        "resource_class": "rule",
+        "rule_group": "payments.alerts",
+        "rule_name": "CheckoutHighErrorRate",
+        "rule_type": "alerting",
+        "scope_id": "prometheus:conformance:prod",
+        "source_class": "observed",
+        "source_instance_id": "prometheus-conformance",
+        "source_kind": "prometheus",
+        "state": "firing",
+        "title": "CheckoutHighErrorRate"
+      },
+      "redactions": [
+        {
+          "field": "query_fingerprint",
+          "reason": "observability-live-prometheus-mimir-v1"
+        },
+        {
+          "field": "query_redacted",
+          "reason": "observability-live-prometheus-mimir-v1"
+        }
+      ],
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.observed_rule:prometheus-mimir:conformance:1:7a72f40233564ec2ca1edbf75bea7d0cb09c06a48de34851d687dc575e343f79",
+        "generation_id": "canonical-generation-9e29523c250e8cde",
+        "record_id": "payments.alerts:CheckoutHighErrorRate",
+        "scope_id": "prometheus:conformance:prod",
+        "source_system": "prometheus_mimir",
+        "uri": "https://prometheus.example.test"
+      },
+      "stable_key": "observability.observed_rule:prometheus-mimir:conformance:1:7a72f40233564ec2ca1edbf75bea7d0cb09c06a48de34851d687dc575e343f79"
+    },
+    {
+      "kind": "observability.observed_target",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "collector-prometheus-conformance",
+        "declared_match_state": "not_compared",
+        "discovered_label_keys": [
+          "__address__",
+          "__metrics_path__"
+        ],
+        "drift_candidate_reason": "manual_provider_resource",
+        "freshness_state": "current",
+        "generation_id": "prometheus-mimir:conformance:1",
+        "health": "up",
+        "job": "checkout-api",
+        "label_keys": [
+          "cluster",
+          "instance",
+          "job",
+          "namespace",
+          "service",
+          "user_email"
+        ],
+        "labels": {
+          "cluster": "prod-us-east",
+          "job": "checkout-api",
+          "namespace": "payments",
+          "service": "checkout"
+        },
+        "last_scrape_at": "2026-10-01T11:50:00Z",
+        "manually_created": true,
+        "observed_at": "2026-10-01T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "prometheus",
+          "scope_id": "prometheus:conformance:prod",
+          "source_instance_id": "prometheus-conformance"
+        },
+        "provider": "prometheus",
+        "provider_object_uid": "sha256:7dfb72757a733ed327bcd36cc69a7b89279e25d27feefba5c220cbca246d6261",
+        "redaction_state": "applied",
+        "redaction_version": "observability-live-prometheus-mimir-v1",
+        "resource_class": "target",
+        "sanitized_scrape_url": "https://checkout.example.test:8443/metrics",
+        "scope_id": "prometheus:conformance:prod",
+        "scrape_pool": "payments/checkout",
+        "scrape_url_fingerprint": "sha256:94e3355a06c892e24d721c09f39b43f4b93d11979bcceaf8263cce88f5fb9136",
+        "scrape_url_present": true,
+        "scrape_url_redacted": true,
+        "source_class": "observed",
+        "source_instance_id": "prometheus-conformance",
+        "source_kind": "prometheus"
+      },
+      "redactions": [
+        {
+          "field": "scrape_url_fingerprint",
+          "reason": "observability-live-prometheus-mimir-v1"
+        },
+        {
+          "field": "scrape_url_redacted",
+          "reason": "observability-live-prometheus-mimir-v1"
+        }
+      ],
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.observed_target:prometheus-mimir:conformance:1:4f63d21545f26f432a291055f297b5a1e4e27bbf5ee2ac28f6074de8cd96de4e",
+        "generation_id": "canonical-generation-9e29523c250e8cde",
+        "record_id": "sha256:7dfb72757a733ed327bcd36cc69a7b89279e25d27feefba5c220cbca246d6261",
+        "scope_id": "prometheus:conformance:prod",
+        "source_system": "prometheus_mimir",
+        "uri": "https://prometheus.example.test"
+      },
+      "stable_key": "observability.observed_target:prometheus-mimir:conformance:1:4f63d21545f26f432a291055f297b5a1e4e27bbf5ee2ac28f6074de8cd96de4e"
+    },
+    {
+      "kind": "observability.observed_target",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "collector-prometheus-conformance",
+        "declared_match_state": "not_compared",
+        "discovered_label_keys": [
+          "__address__"
+        ],
+        "drift_candidate_reason": "manual_provider_resource",
+        "freshness_state": "stale",
+        "generation_id": "prometheus-mimir:conformance:1",
+        "health": "down",
+        "job": "billing-api",
+        "label_keys": [
+          "cluster",
+          "job",
+          "namespace",
+          "service"
+        ],
+        "labels": {
+          "cluster": "prod-us-east",
+          "job": "billing-api",
+          "namespace": "payments",
+          "service": "billing"
+        },
+        "last_error_redacted": true,
+        "last_scrape_at": "2026-10-01T09:00:00Z",
+        "manually_created": true,
+        "observed_at": "2026-10-01T12:00:00Z",
+        "outcome": "stale",
+        "provenance": {
+          "provider": "prometheus",
+          "scope_id": "prometheus:conformance:prod",
+          "source_instance_id": "prometheus-conformance"
+        },
+        "provider": "prometheus",
+        "provider_object_uid": "sha256:308be00cb9b7204ec719d599475c681e39417171c234e297267f700ab18dc58d",
+        "redaction_state": "applied",
+        "redaction_version": "observability-live-prometheus-mimir-v1",
+        "resource_class": "target",
+        "sanitized_scrape_url": "https://billing.example.test:8443/metrics",
+        "scope_id": "prometheus:conformance:prod",
+        "scrape_pool": "payments/billing",
+        "scrape_url_fingerprint": "sha256:dddedc25cb541e70e818095d7953604d47802f38a714d7d0a88c27f2ecffe089",
+        "scrape_url_present": true,
+        "scrape_url_redacted": true,
+        "source_class": "observed",
+        "source_instance_id": "prometheus-conformance",
+        "source_kind": "prometheus"
+      },
+      "redactions": [
+        {
+          "field": "last_error_redacted",
+          "reason": "observability-live-prometheus-mimir-v1"
+        },
+        {
+          "field": "scrape_url_fingerprint",
+          "reason": "observability-live-prometheus-mimir-v1"
+        },
+        {
+          "field": "scrape_url_redacted",
+          "reason": "observability-live-prometheus-mimir-v1"
+        }
+      ],
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.observed_target:prometheus-mimir:conformance:1:61178c5bdb87fe74d1915c0064d994d713516dc65a7b22f41c4986108b3493f3",
+        "generation_id": "canonical-generation-9e29523c250e8cde",
+        "record_id": "sha256:308be00cb9b7204ec719d599475c681e39417171c234e297267f700ab18dc58d",
+        "scope_id": "prometheus:conformance:prod",
+        "source_system": "prometheus_mimir",
+        "uri": "https://prometheus.example.test"
+      },
+      "stable_key": "observability.observed_target:prometheus-mimir:conformance:1:61178c5bdb87fe74d1915c0064d994d713516dc65a7b22f41c4986108b3493f3"
+    },
+    {
+      "kind": "observability.service_graph_edge",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "client_namespace": "edge",
+        "client_service": "frontend",
+        "collector_instance_id": "collector-prometheus-conformance",
+        "connection_type": "http",
+        "freshness_state": "current",
+        "generation_id": "prometheus-mimir:conformance:1",
+        "observed_at": "2026-10-01T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "prometheus",
+          "scope_id": "prometheus:conformance:prod",
+          "source_instance_id": "prometheus-conformance"
+        },
+        "provider": "prometheus",
+        "redaction_state": "none",
+        "redaction_version": "observability-live-prometheus-mimir-v1",
+        "request_rate": 14.5,
+        "resource_class": "service_graph",
+        "scope_id": "prometheus:conformance:prod",
+        "server_namespace": "payments",
+        "server_service": "checkout",
+        "source_class": "observed",
+        "source_instance_id": "prometheus-conformance",
+        "source_kind": "prometheus",
+        "window_seconds": 300
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.service_graph_edge:prometheus-mimir:conformance:1:b37e581d414caa43de08cd8fe4a6d8de6a955a213c1caa46f64626ef5e456bfa",
+        "generation_id": "canonical-generation-9e29523c250e8cde",
+        "record_id": "frontend->checkout",
+        "scope_id": "prometheus:conformance:prod",
+        "source_system": "prometheus_mimir",
+        "uri": "https://prometheus.example.test"
+      },
+      "stable_key": "observability.service_graph_edge:prometheus-mimir:conformance:1:b37e581d414caa43de08cd8fe4a6d8de6a955a213c1caa46f64626ef5e456bfa"
+    },
+    {
+      "kind": "observability.source_instance",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "alert_count": 1,
+        "collector_instance_id": "collector-prometheus-conformance",
+        "freshness_state": "current",
+        "generation_id": "prometheus-mimir:conformance:1",
+        "observed_at": "2026-10-01T12:00:00Z",
+        "outcome": "observed",
+        "pages_fetched": 4,
+        "partial": false,
+        "provenance": {
+          "provider": "prometheus",
+          "scope_id": "prometheus:conformance:prod",
+          "source_instance_id": "prometheus-conformance"
+        },
+        "provider": "prometheus",
+        "redaction_state": "none",
+        "redaction_version": "observability-live-prometheus-mimir-v1",
+        "resource_count": 2,
+        "rule_count": 2,
+        "scope_id": "prometheus:conformance:prod",
+        "service_graph_edge_count": 1,
+        "source_class": "observed",
+        "source_instance_id": "prometheus-conformance",
+        "source_kind": "prometheus",
+        "truncated": false,
+        "warning_count": 1
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.source_instance:prometheus-mimir:conformance:1:ba721d73de98d5bde7f1c7ce44f1ea2a98cac78e78772f149461694bbebbe083",
+        "generation_id": "canonical-generation-9e29523c250e8cde",
+        "record_id": "prometheus-conformance",
+        "scope_id": "prometheus:conformance:prod",
+        "source_system": "prometheus_mimir",
+        "uri": "https://prometheus.example.test"
+      },
+      "stable_key": "observability.source_instance:prometheus-mimir:conformance:1:ba721d73de98d5bde7f1c7ce44f1ea2a98cac78e78772f149461694bbebbe083"
+    }
+  ],
+  "generation": {
+    "freshness_hint": "sha256:8ad6ebfe20dbd84fd6aa870dafa9bedbe58d6c3d187c03c79c42a2b8f2c711a5",
+    "id": "canonical-generation-9e29523c250e8cde",
+    "observed_at": "2000-01-01T00:00:00Z"
+  },
+  "protocol_version": "collector-sdk/v1alpha1",
+  "state": "complete",
+  "statuses": [
+    {
+      "class": "complete",
+      "fact_count": 8,
+      "warning_count": 1
+    }
+  ]
+}
