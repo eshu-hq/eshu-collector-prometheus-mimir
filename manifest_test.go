@@ -108,6 +108,9 @@ func TestManifestArtifactsAreDigestPinned(t *testing.T) {
 		if !strings.HasPrefix(artifact.Image, manifestImagePrefix) || !manifestDigestPattern.MatchString(artifact.Image) {
 			t.Errorf("artifact image %q, want %ssha256:<64 lowercase hex digits>", artifact.Image, manifestImagePrefix)
 		}
+		if strings.HasSuffix(artifact.Image, "@sha256:"+strings.Repeat("0", 64)) {
+			t.Errorf("artifact image %q still carries the all-zero placeholder digest", artifact.Image)
+		}
 	}
 
 	hex := strings.Repeat("a1", 32)
