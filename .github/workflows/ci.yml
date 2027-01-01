@@ -11,11 +11,8 @@
 # The image lane builds the shipped Dockerfile (no push) on every non-PR
 # event and on PRs that touch image inputs, Go, or workflows;
 # an image-only PR runs that lane and nothing else. Publishing stays in
-# release.yml. The manifest's
-# all-zero placeholder digest is dispositioned by TestPlaceholderImageGate,
-# not by CI: the manifest is go:embed'ed into the binary, so a committed
-# real digest would belong to an older build; the release job summary
-# carries the deployed digest.
+# release.yml. Manifest digest format is verified by manifest_test.go
+# (the post-tag release digest is pinned in a follow-up PR after tagging).
 #
 # Lane bodies run from the pinned eshu-hq/.github reusable:
 # eshu-hq/.github/.github/workflows/go-collector-ci.yml@v3. v3 provides path
