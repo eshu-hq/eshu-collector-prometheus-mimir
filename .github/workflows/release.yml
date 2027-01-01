@@ -1,11 +1,14 @@
-name: image-publish
+name: release
 
-# Publishes the collector image on every push to main (moving :main, :latest,
-# and :sha-<long-sha> tags) and when a version tag is pushed (that tag).
-# Nothing runs on a pull request, and nothing here deploys. A version tag must
-# point at the protected main head: a v* tag cut from any other commit fails
-# before anything is built or pushed. A person copies the digest from the job
-# summary into the activation's seed.image.
+# Publishes the collector image on every push to main and on every pushed
+# version tag. Nothing runs on a pull request, and nothing here deploys.
+# A version tag must point at the protected main head and match the manifest
+# version: a v* tag cut from any other commit, or for any other version,
+# fails before anything is built or pushed. A person copies the digest from
+# the job summary into the activation's seed.image.
+# Pushes to main publish the moving main, latest, and sha-<full-sha> tags
+# with the same provenance, signature, SBOM, and attestation hardening as
+# version-tag releases.
 on:
   push:
     branches:
@@ -13,12 +16,12 @@ on:
     tags:
       - "v*"
 
-permissions:
-  contents: read
-
 concurrency:
   group: image-publish-${{ github.ref }}
   cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
   image:
@@ -89,7 +92,7 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Extract image metadata for version tags
+      - name: Extract image metadata (tag events)
         id: meta-tag
         if: github.ref_type == 'tag'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -97,7 +100,7 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
             type=ref,event=tag
-      - name: Extract image metadata for the main branch
+      - name: Extract image metadata (main-branch pushes)
         id: meta-branch
         if: github.ref_type == 'branch'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -117,20 +120,20 @@ jobs:
           push: true
           provenance: false
           sbom: false
-          tags: ${{ steps.meta-tag.outputs.tags }}${{ steps.meta-branch.outputs.tags }}
-          labels: ${{ steps.meta-tag.outputs.labels }}${{ steps.meta-branch.outputs.labels }}
+          tags: |
+            ${{ steps.meta-tag.outputs.tags }}
+            ${{ steps.meta-branch.outputs.tags }}
+          labels: |
+            ${{ steps.meta-tag.outputs.labels }}
+            ${{ steps.meta-branch.outputs.labels }}
       - name: Record the image digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
-          TAGS: ${{ steps.meta-tag.outputs.tags }}${{ steps.meta-branch.outputs.tags }}
         run: |
           {
             echo "## Image"
             echo
-            echo "- Tags:"
-            printf '%s\n' "${TAGS}" | while IFS= read -r tag; do
-              echo "  - \`${tag}\`"
-            done
+            echo "- Tag: \`${REGISTRY}/${IMAGE_NAME}:${TAG_NAME}\`"
             echo "- Digest: \`${DIGEST}\`"
             echo "- Reference: \`${REGISTRY}/${IMAGE_NAME}@${DIGEST}\`"
             echo

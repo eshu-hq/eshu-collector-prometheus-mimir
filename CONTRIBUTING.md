@@ -48,4 +48,4 @@ not enabled in the reusable workflow. Dependabot proposes weekly grouped
 The manifest keeps its all-zero placeholder digest on purpose: it is
 `go:embed`'d into the binary, so a committed real digest would belong to
 an older build. `TestPlaceholderImageGate` fails loudly if one is
-committed; the release workflow stamps the deployed digest when it lands.
+committed; copy the deployed digest from the release job summary.

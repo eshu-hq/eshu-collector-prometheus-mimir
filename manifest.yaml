@@ -4,9 +4,9 @@ metadata:
   id: dev.eshu.collector.prometheus-mimir
   name: Prometheus-Mimir collector
   publisher: eshu-hq
-  version: 0.2.0
+  version: 0.2.1
 spec:
-  compatibleCore: ">=0.0.5 <0.2.0"
+  compatibleCore: ">=0.1.1 <0.2.0"
   componentType: collector
   collectorKinds:
     - prometheus_mimir
@@ -53,5 +53,9 @@ spec:
         - 1.0.0
       sourceConfidence:
         - reported
+  consumerContracts:
+    reducer:
+      phases:
+        - observability_coverage_correlation
   telemetry:
     metricsPrefix: eshu_dp_prometheus_mimir_
