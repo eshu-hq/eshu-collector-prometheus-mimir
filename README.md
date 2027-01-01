@@ -71,7 +71,7 @@ Files you'll open along the way: [request.example.json](request.example.json), [
 
 Prometheus and Mimir share most of this collector, but not all of it. Prometheus targets read active scrape targets from `GET /api/v1/targets?state=active`. Mimir targets skip `/api/v1/targets` entirely (because Mimir doesn't expose scrape-target state) and instead run allowlisted structural label discovery via `GET /api/v1/label/{name}/values`, emitting a Mimir discovery `observability.observed_target` when allowlisted values are present. Both providers read rules (`GET /api/v1/rules`), active alerts (`GET /api/v1/alerts`), and optional service-graph edges (`GET /api/v1/query` when `collect_service_graph: true`). If a Mimir activation shows no scrape targets, that's the design talking, not a bug you need to chase.
 
-Manifest version today is `0.2.0` for collector kind `prometheus_mimir`.
+Manifest version today is `0.2.1` for collector kind `prometheus_mimir`.
 Exact SDK pins and the publish flow sit in [docs/guides/operations.md](docs/guides/operations.md).
 If a fact kind ever changes, the manifest and [docs/architecture/README.md](docs/architecture/README.md) change together.
 

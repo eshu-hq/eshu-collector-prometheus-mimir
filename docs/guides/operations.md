@@ -29,9 +29,9 @@ Scope the token to read-only access to the endpoints this collector calls: `GET 
 
 The `Dockerfile` builds one static binary at `/usr/local/bin/collector` on a distroless base with no shell, running as user `65532:65532`. The entrypoint is `/usr/local/bin/collector --sdk-stdio`, so the image serves a claim the moment you feed it stdin.
 
-The binary also carries a `seed` subcommand for the component-extension host init container: `collector seed --dest DIR [--image-ref REF]` copies this binary and the embedded `manifest.yaml` into `DIR` (which it creates), so the host can install and enable the component. `--image-ref` is provenance logging only; the deployment side still owns how the binary and manifest reach the component home. The image-publish workflow mentions copying the published digest into an activation's `seed.image` key, and that key is host-side config, not something this binary parses.
+The binary also carries a `seed` subcommand for the component-extension host init container: `collector seed --dest DIR [--image-ref REF]` copies this binary and the embedded `manifest.yaml` into `DIR` (which it creates), so the host can install and enable the component. `--image-ref` is provenance logging only; the deployment side still owns how the binary and manifest reach the component home. The release workflow mentions copying the published digest into an activation's `seed.image` key, and that key is host-side config, not something this binary parses.
 
-Manifest identity: `dev.eshu.collector.prometheus-mimir`, version `0.2.0`, collector kind `prometheus_mimir`, platform `linux/amd64`, compatible core `>=0.0.5 <0.2.0`. The manifest's artifact image carries an all-zero placeholder digest. Use the digest from the publish job summary for anything real.
+Manifest identity: `dev.eshu.collector.prometheus-mimir`, version `0.2.1`, collector kind `prometheus_mimir`, platform `linux/amd64`, compatible core `>=0.1.1 <0.2.0`. The manifest carries a digest-pinned GHCR image reference updated to the published release digest after tagging.
 
 ## Result states, translated
 
@@ -71,7 +71,7 @@ docker build -t eshu-collector-prometheus-mimir:local .
 
 CI in `.github/workflows/ci.yml` is the authority, and `make ci` mirrors it locally. [CONTRIBUTING.md](../../CONTRIBUTING.md) spells out the local-checks contract if you want the fine print.
 
-Images publish from `.github/workflows/image-publish.yml`. Note the name, because this repo has no `release.yml`. Pushes to `main` and version tags publish, pull requests publish nothing, and the workflow deploys nothing. A `main` push produces moving `main`, `latest`, and `sha-<long-sha>` tags on GHCR under the repository name. A version tag must look like `vMAJOR.MINOR.PATCH[-prerelease]`, match the manifest version check in the workflow, and point at the protected `main` head. Copy the digest from the job summary into your activation. The workflow signs and attests the image, and you'd do well to read its current steps before your runbook leans on the details.
+Images publish from `.github/workflows/release.yml`. Pushes to `main` and version tags publish, pull requests publish nothing, and the workflow deploys nothing. A `main` push produces moving `main`, `latest`, and `sha-<long-sha>` tags on GHCR under the repository name. A version tag must look like `vMAJOR.MINOR.PATCH[-prerelease]`, match the manifest version check in the workflow, and point at the protected `main` head. Copy the digest from the job summary into your activation. The workflow signs and attests the image, and you'd do well to read its current steps before your runbook leans on the details.
 
 ## SDK pins
 

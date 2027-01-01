@@ -45,7 +45,7 @@ runs on `contents: read` (fork safety), so automated per-scan filing is
 not enabled in the reusable workflow. Dependabot proposes weekly grouped
 `gomod` and `github-actions` bumps.
 
-The manifest keeps its all-zero placeholder digest on purpose: it is
-`go:embed`'d into the binary, so a committed real digest would belong to
-an older build. `TestPlaceholderImageGate` fails loudly if one is
-committed; the release workflow stamps the deployed digest when it lands.
+The manifest pins a digest-qualified GHCR image reference
+(`@sha256:<64-hex>`). After tagging a release and verifying the pushed
+GHCR image and attestations, a follow-up PR pins the published release
+digest in `manifest.yaml` for registry publication.
