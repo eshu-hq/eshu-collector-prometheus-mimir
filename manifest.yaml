@@ -15,7 +15,7 @@ spec:
     adapter: process
   artifacts:
     - platform: linux/amd64
-      image: ghcr.io/eshu-hq/eshu-collector-prometheus-mimir@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      image: ghcr.io/eshu-hq/eshu-collector-prometheus-mimir@sha256:80d0fcd7fb0be0e77b6fa6f0388ffb6d780940a480393eceeaa1c829ee3cfbb4
   emittedFacts:
     - kind: observability.source_instance
       payloadSchemaRef: observability.source_instance
