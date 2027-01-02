@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2025-2026 eshu-hq
+// Copyright (c) 2026 eshu-hq
 
 package collector_test
 
@@ -33,6 +33,7 @@ const (
 	violationAPIContract sharedDepsViolationKind = iota + 1
 	violationOTELExporter
 	violationOTELProvider
+	violationOTELDotImport
 	violationTreeSitter
 	violationEshuParser
 )
@@ -228,7 +229,7 @@ import . "go.opentelemetry.io/otel/sdk/metric"
 var _ = NewMeterProvider
 `,
 			wantMatch: "eshu-sdk/otel",
-			wantKind:  violationOTELProvider,
+			wantKind:  violationOTELDotImport,
 		},
 		{
 			name: "forbidden_dot_import_otel_sdk_trace",
@@ -237,7 +238,7 @@ import . "go.opentelemetry.io/otel/sdk/trace"
 var _ = NewTracerProvider
 `,
 			wantMatch: "eshu-sdk/otel",
-			wantKind:  violationOTELProvider,
+			wantKind:  violationOTELDotImport,
 		},
 		{
 			name:      "forbidden_direct_tree_sitter_import",
@@ -351,7 +352,7 @@ func checkSharedDepsSource(rel string, src []byte, allowTreeSitter, allowEshuPar
 				metricAliases["metric"] = true
 			case ".":
 				violations = append(violations, sharedDepsViolation{
-					kind: violationOTELProvider,
+					kind: violationOTELDotImport,
 					msg: fmt.Sprintf(
 						"%s:%d: forbidden dot-import of %q; use github.com/eshu-hq/eshu-sdk/otel.{BootstrapService,BootstrapCollector} instead",
 						rel, line, importPath,
@@ -367,7 +368,7 @@ func checkSharedDepsSource(rel string, src []byte, allowTreeSitter, allowEshuPar
 				traceAliases["trace"] = true
 			case ".":
 				violations = append(violations, sharedDepsViolation{
-					kind: violationOTELProvider,
+					kind: violationOTELDotImport,
 					msg: fmt.Sprintf(
 						"%s:%d: forbidden dot-import of %q; use github.com/eshu-hq/eshu-sdk/otel.{BootstrapService,BootstrapCollector} instead",
 						rel, line, importPath,
